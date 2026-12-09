@@ -21,7 +21,7 @@ lines, do not just append.
 
 ## Lessons
 
-- The owner's phone (adb `RZCY60P9EHB`) may be in use with a ring. Do not touch it unless told. Use
+- The owner's phone may be in use with a ring. Do not touch it unless told. Use
   the emulator (`emulator-5554`).
 - `installDebug` can fail on that phone with a signing mismatch. See `docs/pitfalls.md` before
   uninstalling, because uninstalling wipes the health history.

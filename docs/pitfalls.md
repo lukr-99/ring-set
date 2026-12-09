@@ -22,7 +22,7 @@ A pitfall that could hit another repository is also reported to CodePrint. CodeP
 ## installDebug fails on the owner's phone with INSTALL_FAILED_UPDATE_INCOMPATIBLE
 
 - Symptom: `gradlew installDebug` fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. This happened on
-  the owner's phone (adb id `RZCY60P9EHB`).
+  the owner's phone.
 - Cause: the installed app was signed with a different debug keystore than the one that built the new
   APK (for example a build from another machine or a sandbox). Android only updates in place when
   both APKs use the same key. Uninstalling fixes the install but wipes the app's private data: the
@@ -41,7 +41,8 @@ A pitfall that could hit another repository is also reported to CodePrint. CodeP
   4. Grant the permissions again, then open the app: `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN` and
      `POST_NOTIFICATIONS` (`adb shell pm grant com.krejci.halo <permission>`). `pm grant` can stop
      the app, so start it after the last grant.
-  5. Run the `adb push` and device-path commands from PowerShell, not Git Bash. Git Bash rewrites
+  5. Do the backup from `cmd /c "adb exec-out ... > file"`, not PowerShell 5.1, whose `>` corrupts
+     binary files such as `ring.db`. Run the `adb push` and device-path commands from PowerShell, not Git Bash. Git Bash rewrites
      `/data/local/tmp/...` into a Windows path and the push fails.
 - Closed off by: not yet. A debug keystore shared through the repository would stop the mismatch
   (tracked as a GoalMaker idea on the QRingSet project). The older package name `com.krejci.qringset`
