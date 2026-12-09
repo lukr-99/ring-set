@@ -17,6 +17,8 @@ import com.krejci.halo.CameraShutterService
 import com.krejci.halo.HrLoggingService
 import com.krejci.halo.Notifier
 import com.krejci.halo.ble.Conn
+import com.krejci.halo.ble.DebugTransports
+import com.krejci.halo.ble.GattTransport
 import com.krejci.halo.ble.RingBle
 import com.krejci.halo.data.ActivityType
 import com.krejci.halo.data.BackupService
@@ -40,7 +42,26 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("halo", Context.MODE_PRIVATE)
     private val repo = RingRepository(app)
 
-    val ble = RingBle(app, prefs.getString("active_mac", null) ?: BuildConfig.RING_MAC)
+    // Real BLE unless a debug build picked the fake ring or the PC bridge (docs/ring-bridge.md).
+    val ble = RingBle(
+        DebugTransports.create(app) ?: GattTransport(app),
+        prefs.getString("active_mac", null) ?: BuildConfig.RING_MAC,
+    )
+
+    // ---- debug builds: which link reaches the ring ----
+    var transportMode by mutableStateOf(DebugTransports.mode(app))
+        private set
+    fun transportLabel(): String = DebugTransports.describe(getApplication())
+    fun selectTransport(mode: String) {
+        if (!DebugTransports.AVAILABLE || mode == transportMode) return
+        val app = getApplication<Application>()
+        DebugTransports.setMode(app, mode)
+        transportMode = mode
+        ble.useTransport(DebugTransports.create(app) ?: GattTransport(app))
+        // The old link took the live stream down with it; start it again on the new one.
+        streamOn = false
+        reconcileStream()
+    }
 
     val conn = ble.conn
     val status = ble.status

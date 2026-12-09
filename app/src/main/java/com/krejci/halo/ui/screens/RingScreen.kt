@@ -34,8 +34,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.krejci.halo.ble.Conn
+import com.krejci.halo.ble.DebugTransports
 import com.krejci.halo.data.KnownRingEntity
 import com.krejci.halo.ui.RingViewModel
+import com.krejci.halo.ui.components.ChoiceChip
 import com.krejci.halo.ui.components.ScreenHeader
 import com.krejci.halo.ui.components.SectionLabel
 
@@ -74,6 +76,8 @@ fun RingScreen(vm: RingViewModel, onScan: () -> Unit) {
             }
         }
     }
+
+    if (DebugTransports.AVAILABLE) DeveloperLinkCard(vm)
 
     SectionLabel("Your rings")
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(16.dp)) {
@@ -120,6 +124,25 @@ fun RingScreen(vm: RingViewModel, onScan: () -> Unit) {
     renaming?.let { r ->
         RenameDialog(r.name, onDismiss = { renaming = null }) { newName ->
             vm.renameRing(r.mac, newName); renaming = null
+        }
+    }
+}
+
+/** Debug builds only: pick how the app reaches the ring (see docs/ring-bridge.md). */
+@Composable
+private fun DeveloperLinkCard(vm: RingViewModel) {
+    SectionLabel("Developer: ring link")
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Row(Modifier.fillMaxWidth()) {
+                val labels = mapOf(DebugTransports.BLE to "Bluetooth", "fake" to "Fake ring", "bridge" to "PC bridge")
+                DebugTransports.MODES.forEachIndexed { i, mode ->
+                    if (i > 0) Spacer(Modifier.size(8.dp))
+                    ChoiceChip(labels[mode] ?: mode, vm.transportMode == mode, Modifier.weight(1f)) { vm.selectTransport(mode) }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(vm.transportLabel(), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

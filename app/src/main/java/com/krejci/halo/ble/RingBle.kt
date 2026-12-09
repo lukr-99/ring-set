@@ -1,18 +1,6 @@
 package com.krejci.halo.ble
 
-import android.annotation.SuppressLint
-import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothGatt
-import android.bluetooth.BluetoothGattCallback
-import android.bluetooth.BluetoothGattCharacteristic
-import android.bluetooth.BluetoothGattDescriptor
-import android.bluetooth.BluetoothManager
-import android.bluetooth.BluetoothProfile
 import android.content.Context
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import com.krejci.halo.data.MetricSample
 import com.krejci.halo.data.MetricType
@@ -21,9 +9,7 @@ import com.krejci.halo.data.SyncResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.ByteArrayOutputStream
-import java.util.Calendar
 import java.util.TreeMap
-import java.util.UUID
 
 enum class Conn { DISCONNECTED, CONNECTING, CONNECTED }
 data class IntervalInfo(val enabled: Boolean, val minutes: Int)
@@ -36,12 +22,22 @@ data class ClockSyncInfo(
 )
 
 /**
- * Talks to a Colmi R0x / QRing ring over BLE. All protocol logic lives here; the UI only
- * observes the StateFlows and calls the action methods. Caller must hold BLUETOOTH_CONNECT.
+ * Talks to a Colmi R0x / QRing ring. All protocol logic lives here; the UI only observes the
+ * StateFlows and calls the action methods. The bytes travel over a [RingTransport]: real BLE
+ * ([GattTransport], the default) or, in debug builds, a fake ring or a TCP bridge to a PC.
+ * With BLE the caller must hold BLUETOOTH_CONNECT.
  */
-class RingBle(private val context: Context, @Volatile var mac: String) {
+class RingBle(
+    transport: RingTransport,
+    @Volatile var mac: String,
+    private val handler: RingScheduler = MainLooperScheduler(),
+) {
 
-    private val handler = Handler(Looper.getMainLooper())
+    constructor(context: Context, mac: String) : this(GattTransport(context.applicationContext), mac)
+
+    /** The link in use. Swap it with [useTransport]. */
+    @Volatile var transport: RingTransport = transport
+        private set
 
     val conn = MutableStateFlow(Conn.DISCONNECTED)
     val status = MutableStateFlow("Ready")
@@ -59,18 +55,15 @@ class RingBle(private val context: Context, @Volatile var mac: String) {
     /** Invoked (on the main thread) each time the ring signals a "take photo" gesture. */
     var onCameraShutter: (() -> Unit)? = null
 
-    private var gatt: BluetoothGatt? = null
-    private var writeChar: BluetoothGattCharacteristic? = null
-    private var v2WriteChar: BluetoothGattCharacteristic? = null
+    @Volatile private var hasBigData = false
     private var connecting = false
-    private var ready = false
+    @Volatile private var ready = false
     private var pending: (() -> Unit)? = null
     private var connectTimeout: Runnable? = null
     private var clockTimeout: Runnable? = null
     private var clockRequestId = 0
     private var clockAttempt = 0
     private var clockSource = ""
-    private val cccdQueue = ArrayDeque<BluetoothGattDescriptor>()
     private var liveKeepAlive: Runnable? = null
     private var liveOn = false
     private var liveRequested = false
@@ -85,6 +78,8 @@ class RingBle(private val context: Context, @Volatile var mac: String) {
     private enum class Stage { HR, STEPS, SPO2, SLEEP, STRESS, HRV }
     private var stage = Stage.HR
     private var syncing = false
+    /** Packets the transport could not deliver during the current sync. */
+    private var syncWriteFailures = 0
     private var syncTimeout: Runnable? = null
     private var onSyncDone: ((SyncResult) -> Unit)? = null
     private val bigData = ByteArrayOutputStream()
@@ -100,13 +95,6 @@ class RingBle(private val context: Context, @Volatile var mac: String) {
     private var curDayIdx = 0
 
     companion object {
-        private val SVC = UUID.fromString("6e40fff0-b5a3-f393-e0a9-e50e24dcca9e")
-        private val WRITE_UUID = UUID.fromString("6e400002-b5a3-f393-e0a9-e50e24dcca9e")
-        private val NOTIFY_UUID = UUID.fromString("6e400003-b5a3-f393-e0a9-e50e24dcca9e")
-        private val SVC_V2 = UUID.fromString("de5bf728-d711-4e47-af26-65e3012a5dc7")
-        private val CMD_V2_UUID = UUID.fromString("de5bf72a-d711-4e47-af26-65e3012a5dc7")
-        private val NOTIFY_V2_UUID = UUID.fromString("de5bf729-d711-4e47-af26-65e3012a5dc7")
-        private val CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
         private const val CMD_BATTERY = 0x03
         private const val CMD_HR_LOG = 0x16
         private const val CMD_HR_READ = 0x15
@@ -190,32 +178,31 @@ class RingBle(private val context: Context, @Volatile var mac: String) {
      * available check that the new time was accepted.
      */
     fun checkAndSetTime() {
-        val a = adapter()
-        if (a == null || !a.isEnabled) {
-            status.value = "Bluetooth is off — turn it on"
+        val off = transport.unavailableReason()
+        if (off != null) {
+            status.value = "$off — turn it on"
             clockSync.value = ClockSyncInfo(ClockSyncState.FAILED, source = "manual")
             return
         }
-        if (!ready || writeChar == null) {
+        if (!ready) {
             clockSync.value = ClockSyncInfo(ClockSyncState.CONNECTING, source = "manual")
         }
         pending = { startClockSync("manual") }
-        if (ready && writeChar != null) runPending() else connect(a)
+        if (ready) runPending() else connect()
     }
 
     fun reconnect(applyMin: Int?, thenReady: (() -> Unit)? = null) {
-        val a = adapter() ?: return
-        if (!a.isEnabled) { status.value = "Bluetooth is off"; return }
+        transport.unavailableReason()?.let { status.value = it; return }
         status.value = "Reconnecting…"
         onReadyOnce = thenReady
         closeGatt()
         handler.postDelayed({
-            val ad = adapter() ?: return@postDelayed
+            if (transport.unavailableReason() != null) return@postDelayed
             pending = {
                 if (applyMin != null) { doWrite(buildSetPacket(applyMin)); handler.postDelayed({ status.value = "✓ Set to $applyMin min (reconnected)" }, 350) }
                 else doWrite(buildReadPacket())
             }
-            connect(ad)
+            connect()
         }, RECONNECT_DELAY_MS)
     }
 
@@ -225,6 +212,7 @@ class RingBle(private val context: Context, @Volatile var mac: String) {
         syncStatus.value = "Syncing…"
         withRing {
             syncing = true; syncingState.value = true
+            syncWriteFailures = 0
             col.clear(); sleepCol.clear()
             for (m in MetricType.entries) col[m] = TreeMap()
             stage = Stage.HR
@@ -255,7 +243,7 @@ class RingBle(private val context: Context, @Volatile var mac: String) {
     fun stopLiveHr() {
         liveOn = false; liveRequested = false
         liveKeepAlive?.let { handler.removeCallbacks(it) }; liveKeepAlive = null
-        if (ready && writeChar != null) doWrite(packet(byteArrayOf(CMD_HR_STOP.toByte(), HR_TYPE.toByte(), 0, 0)))
+        if (ready) doWrite(packet(byteArrayOf(CMD_HR_STOP.toByte(), HR_TYPE.toByte(), 0, 0)))
         liveHr.value = null
         liveStatus.value = ""
     }
@@ -295,7 +283,7 @@ class RingBle(private val context: Context, @Volatile var mac: String) {
     fun exitCameraMode() {
         cameraOn = false; cameraMode.value = false
         cameraKeepAlive?.let { handler.removeCallbacks(it) }; cameraKeepAlive = null
-        if (ready && writeChar != null) doWrite(packet(byteArrayOf(CMD_CAMERA.toByte(), CAM_FINISH.toByte())))
+        if (ready) doWrite(packet(byteArrayOf(CMD_CAMERA.toByte(), CAM_FINISH.toByte())))
     }
 
     private fun scheduleCameraKeepAlive() {
@@ -315,26 +303,32 @@ class RingBle(private val context: Context, @Volatile var mac: String) {
 
     fun disconnect() = closeGatt()
 
-    // ---------- connection ----------
+    /**
+     * Switch to another link (debug builds use this for the fake ring and the PC bridge). Drops the
+     * current connection; the next action connects through [next].
+     */
+    fun useTransport(next: RingTransport) {
+        if (next === transport) return
+        closeGatt()
+        transport = next
+        status.value = "Ready"
+    }
 
-    private fun adapter(): BluetoothAdapter? =
-        (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+    // ---------- connection ----------
 
     private fun withRing(action: () -> Unit) {
         pending = action
-        val a = adapter()
-        if (a == null || !a.isEnabled) { status.value = "Bluetooth is off — turn it on"; return }
-        if (ready && writeChar != null) runPending() else connect(a)
+        transport.unavailableReason()?.let { status.value = "$it — turn it on"; return }
+        if (ready) runPending() else connect()
     }
 
     private fun runPending() { val p = pending; pending = null; p?.invoke() }
 
-    @SuppressLint("MissingPermission")
-    private fun connect(a: BluetoothAdapter) {
+    private fun connect() {
         if (connecting) return
         connecting = true; conn.value = Conn.CONNECTING; status.value = "Connecting to ring…"
         try {
-            gatt = a.getRemoteDevice(mac).connectGatt(context, false, cb, BluetoothDevice.TRANSPORT_LE)
+            transport.connect(mac, link)
         } catch (e: Exception) {
             connecting = false
             status.value = "Connect error"
@@ -378,16 +372,14 @@ class RingBle(private val context: Context, @Volatile var mac: String) {
             }
         }, 3_050)
         // One-shot hook (e.g. sync-after-reconnect), run after initialization and the pending action.
-        onReadyOnce?.let { val f = it; onReadyOnce = null; handler.postDelayed(f, 2_850) }
+        onReadyOnce?.let { val f = it; onReadyOnce = null; handler.postDelayed({ f() }, 2_850) }
     }
 
-    @SuppressLint("MissingPermission")
     private fun readBatteryNow() { doWrite(packet(byteArrayOf(CMD_BATTERY.toByte()))) }
 
     /** Push the current local wall-clock to the ring and retry once unless cmd 0x01 is acknowledged. */
-    @SuppressLint("MissingPermission")
     private fun startClockSync(source: String) {
-        if (!ready || writeChar == null) {
+        if (!ready) {
             clockSync.value = ClockSyncInfo(ClockSyncState.FAILED, source = source)
             return
         }
@@ -401,9 +393,8 @@ class RingBle(private val context: Context, @Volatile var mac: String) {
         scheduleClockTimeout(requestId)
     }
 
-    @SuppressLint("MissingPermission")
     private fun writeClockPacket() {
-        if (ready && writeChar != null) {
+        if (ready) {
             val clockPacket = packet(RingProtocol.setTimeHeader())
             Log.d(CLOCK_TAG, "Writing phone date/time: ${hex(clockPacket)}")
             doWrite(clockPacket)
@@ -451,72 +442,51 @@ class RingBle(private val context: Context, @Volatile var mac: String) {
     }
 
     /** Re-enable HR history logging at [logIntervalMin] (Colmi set-HR-log, cmd 0x16 sub 0x02). */
-    @SuppressLint("MissingPermission")
-    private fun rearmHrLogging() { if (ready && writeChar != null) doWrite(buildSetPacket(logIntervalMin.coerceIn(1, 255))) }
+    private fun rearmHrLogging() { if (ready) doWrite(buildSetPacket(logIntervalMin.coerceIn(1, 255))) }
 
-    private val cb = object : BluetoothGattCallback() {
-        @SuppressLint("MissingPermission")
-        override fun onConnectionStateChange(g: BluetoothGatt, s: Int, ns: Int) {
-            when (ns) {
-                BluetoothProfile.STATE_CONNECTED -> { status.value = "Discovering…"; g.discoverServices() }
-                BluetoothProfile.STATE_DISCONNECTED -> {
-                    val failedWhileConnecting = connecting && !ready
-                    connecting = false; ready = false; writeChar = null; v2WriteChar = null
-                    conn.value = Conn.DISCONNECTED
-                    failClockSyncIfPending()
-                    if (failedWhileConnecting) {
-                        status.value = "Couldn't reach the ring — wake it & close the QRing app."
-                        if (liveRequested) {
-                            liveRequested = false
-                            liveStatus.value = "Couldn't reach the ring — wake it & close QRing"
-                        }
-                    } else if (liveOn) {
-                        liveStatus.value = "Ring disconnected — tap Stop, then Measure to retry"
-                    }
-                    if (gatt === g) gatt = null
-                    try { g.close() } catch (_: Exception) {}
+    // Link events arrive on the transport's thread, as the GATT callbacks always did. Packets are
+    // posted to the handler so all response parsing runs on one thread (see onReady).
+    private val link = object : RingTransport.Listener {
+        override fun onLinkUp() { status.value = "Discovering…" }
+
+        override fun onReady(hasBigData: Boolean) {
+            this@RingBle.hasBigData = hasBigData
+            this@RingBle.onReady()
+        }
+
+        override fun onSetupFailed(reason: String) {
+            connecting = false
+            status.value = reason
+            failClockSyncIfPending()
+        }
+
+        override fun onDisconnected() {
+            val failedWhileConnecting = connecting && !ready
+            connecting = false; ready = false; hasBigData = false
+            conn.value = Conn.DISCONNECTED
+            failClockSyncIfPending()
+            if (failedWhileConnecting) {
+                status.value = "Couldn't reach the ring — wake it & close the QRing app."
+                if (liveRequested) {
+                    liveRequested = false
+                    liveStatus.value = "Couldn't reach the ring — wake it & close QRing"
                 }
+            } else if (liveOn) {
+                liveStatus.value = "Ring disconnected — tap Stop, then Measure to retry"
             }
         }
 
-        @SuppressLint("MissingPermission")
-        override fun onServicesDiscovered(g: BluetoothGatt, s: Int) {
-            val svc1 = g.getService(SVC)
-            writeChar = svc1?.getCharacteristic(WRITE_UUID)
-            val nc1 = svc1?.getCharacteristic(NOTIFY_UUID)
-            if (writeChar == null || nc1 == null) {
-                connecting = false
-                status.value = "Ring service not found"
-                failClockSyncIfPending()
-                return
-            }
-            cccdQueue.clear()
-            g.setCharacteristicNotification(nc1, true)
-            nc1.getDescriptor(CCCD)?.let { cccdQueue.addLast(it) }
-            val svc2 = g.getService(SVC_V2)
-            v2WriteChar = svc2?.getCharacteristic(CMD_V2_UUID)
-            val nc2 = svc2?.getCharacteristic(NOTIFY_V2_UUID)
-            if (nc2 != null) { g.setCharacteristicNotification(nc2, true); nc2.getDescriptor(CCCD)?.let { cccdQueue.addLast(it) } }
-            writeNextCccd(g)
+        override fun onPacket(channel: RingTransport.Channel, data: ByteArray) {
+            handler.post { if (channel == RingTransport.Channel.BIG_DATA) onBigData(data) else handleResponse(data) }
         }
 
-        override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, s: Int) = writeNextCccd(g)
-        override fun onCharacteristicChanged(g: BluetoothGatt, ch: BluetoothGattCharacteristic, v: ByteArray) = route(ch.uuid, v.copyOf())
-        @Deprecated("Deprecated in API 33")
-        @Suppress("DEPRECATION")
-        override fun onCharacteristicChanged(g: BluetoothGatt, ch: BluetoothGattCharacteristic) { route(ch.uuid, (ch.value ?: return).copyOf()) }
+        override fun onWriteFailed(channel: RingTransport.Channel, reason: String) {
+            handler.post {
+                Log.w("RingBle", "Write on ${channel.name} not delivered: $reason")
+                if (syncing) syncWriteFailures++
+            }
+        }
     }
-
-    @SuppressLint("MissingPermission")
-    private fun writeNextCccd(g: BluetoothGatt) {
-        val d = cccdQueue.removeFirstOrNull()
-        if (d == null) { onReady(); return }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
-        else { @Suppress("DEPRECATION") run { d.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE; g.writeDescriptor(d) } }
-    }
-
-    // Post to the main handler so all response parsing runs on one thread (see onReady).
-    private fun route(uuid: UUID, v: ByteArray) { handler.post { if (uuid == NOTIFY_V2_UUID) onBigData(v) else handleResponse(v) } }
 
     // ---------- V1 responses ----------
 
@@ -637,14 +607,14 @@ class RingBle(private val context: Context, @Volatile var mac: String) {
 
     private fun startSpo2() {
         stage = Stage.SPO2; syncStatus.value = "Syncing SpO2…"
-        if (v2WriteChar == null) { startStress(); return }
+        if (!hasBigData) { startStress(); return }
         bigData.reset(); scheduleStall()
         writeV2(byteArrayOf(CMD_BIG_DATA.toByte(), BD_SPO2.toByte(), 0x01, 0x00, 0xFF.toByte(), 0x00, 0xFF.toByte()))
     }
 
     private fun startSleep() {
         stage = Stage.SLEEP; syncStatus.value = "Syncing sleep…"
-        if (v2WriteChar == null) { startStress(); return }
+        if (!hasBigData) { startStress(); return }
         bigData.reset(); scheduleStall()
         writeV2(byteArrayOf(CMD_BIG_DATA.toByte(), BD_SLEEP.toByte(), 0x01, 0x00, 0xFF.toByte(), 0x00, 0xFF.toByte()))
     }
@@ -744,7 +714,9 @@ class RingBle(private val context: Context, @Volatile var mac: String) {
         }
         val sleep = sleepCol.map { SleepSegment(it.key, it.value[0], it.value[1]) }
         val result = SyncResult(samples, sleep, counts, sleep.size)
-        syncStatus.value = "Synced ✓  " + MetricType.entries.joinToString("·") { "${it.short} ${counts[it] ?: 0}" } + " · Sleep ${sleep.size}"
+        val summary = MetricType.entries.joinToString("·") { "${it.short} ${counts[it] ?: 0}" } + " · Sleep ${sleep.size}"
+        syncStatus.value = if (syncWriteFailures == 0) "Synced ✓  $summary"
+        else "Synced with errors: $syncWriteFailures request(s) not sent  $summary"
         // A sync can happen on a long-lived connection, so refresh the clock before resuming any
         // live stream that was paused for the data transfer.
         if (conn.value == Conn.CONNECTED) startClockSync("sync")
@@ -767,21 +739,9 @@ class RingBle(private val context: Context, @Volatile var mac: String) {
 
     // ---------- writes / helpers ----------
 
-    @SuppressLint("MissingPermission")
-    private fun doWrite(pkt: ByteArray) {
-        val g = gatt ?: return; val ch = writeChar ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) g.writeCharacteristic(ch, pkt, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)
-        else { @Suppress("DEPRECATION") run { ch.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE; ch.value = pkt; g.writeCharacteristic(ch) } }
-    }
+    private fun doWrite(pkt: ByteArray) { if (ready) transport.write(RingTransport.Channel.COMMAND, pkt) }
 
-    @SuppressLint("MissingPermission")
-    private fun writeV2(pkt: ByteArray) {
-        val g = gatt ?: return; val ch = v2WriteChar ?: return
-        val noResp = (ch.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
-        val type = if (noResp) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) g.writeCharacteristic(ch, pkt, type)
-        else { @Suppress("DEPRECATION") run { ch.writeType = type; ch.value = pkt; g.writeCharacteristic(ch) } }
-    }
+    private fun writeV2(pkt: ByteArray) { if (ready && hasBigData) transport.write(RingTransport.Channel.BIG_DATA, pkt) }
 
     private fun buildSetPacket(min: Int) = packet(byteArrayOf(0x16, 0x02, 0x01, (min and 0xFF).toByte()))
     private fun buildReadPacket() = packet(byteArrayOf(0x16, 0x01))
@@ -798,13 +758,12 @@ class RingBle(private val context: Context, @Volatile var mac: String) {
     private fun midnight(dayOffset: Int) = RingProtocol.midnight(dayOffset)
     private fun ymd(y: Int, mo0: Int, d: Int, h: Int, mi: Int) = RingProtocol.ymd(y, mo0, d, h, mi)
 
-    @SuppressLint("MissingPermission")
     private fun closeGatt() {
         cancelConnectTimeout()
         failClockSyncIfPending()
         liveOn = false; liveKeepAlive?.let { handler.removeCallbacks(it) }; liveKeepAlive = null; liveHr.value = null
         cameraKeepAlive?.let { handler.removeCallbacks(it) }; cameraKeepAlive = null
-        try { gatt?.disconnect(); gatt?.close() } catch (_: Exception) {}
-        gatt = null; writeChar = null; v2WriteChar = null; ready = false; connecting = false; conn.value = Conn.DISCONNECTED
+        try { transport.disconnect() } catch (_: Exception) {}
+        hasBigData = false; ready = false; connecting = false; conn.value = Conn.DISCONNECTED
     }
 }

@@ -78,6 +78,10 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions {
+        // JVM unit tests run RingBle against the fake ring; android.util.Log calls become no-ops.
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {
@@ -107,4 +111,7 @@ dependencies {
 
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+
+    // JVM unit tests (fake-ring sync, bridge frames, packet codec)
+    testImplementation("junit:junit:4.13.2")
 }
