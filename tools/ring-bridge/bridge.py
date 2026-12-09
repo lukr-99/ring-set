@@ -273,7 +273,7 @@ class FakeRing:
         for q in range(96):
             ts = start + q * 900
             if ts <= now and 7 <= hour_of(ts) <= 21:
-                buckets.append((q, 120 + noise(ts, 3, 900)))
+                buckets.append((q, 20 + noise(ts, 3, 350)))
         if not buckets:
             return [self._cmd(0x43, 0xFF)]
         d = dt.date.fromtimestamp(start)

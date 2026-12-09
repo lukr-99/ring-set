@@ -202,7 +202,7 @@ class FakeRing(private val nowSec: () -> Long = { System.currentTimeMillis() / 1
     private fun asleep(ts: Long) = hourOf(ts).let { it < 7 || it == 23 }
 
     fun hrAt(ts: Long): Int = if (asleep(ts)) 54 + noise(ts, 1) % 8 else 66 + noise(ts, 2) % 22
-    fun stepsAt(ts: Long): Int = if (hourOf(ts) in 7..21) 120 + noise(ts, 3) % 900 else 0
+    fun stepsAt(ts: Long): Int = if (hourOf(ts) in 7..21) 20 + noise(ts, 3) % 350 else 0
     fun spo2At(ts: Long): Int = 95 + noise(ts, 4) % 4
     fun stressAt(ts: Long): Int = if (asleep(ts)) 10 + noise(ts, 5) % 15 else 20 + noise(ts, 5) % 45
     fun hrvAt(ts: Long): Int = 35 + noise(ts, 6) % 40
