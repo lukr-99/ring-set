@@ -39,7 +39,19 @@ UART_NOTIFY = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 V2_WRITE = "de5bf72a-d711-4e47-af26-65e3012a5dc7"
 V2_NOTIFY = "de5bf729-d711-4e47-af26-65e3012a5dc7"
 
+# Device Information service (read only): logged once per bridge run.
+DEVICE_INFO = {
+    "manufacturer": "00002a29-0000-1000-8000-00805f9b34fb",
+    "model": "00002a24-0000-1000-8000-00805f9b34fb",
+    "hardware": "00002a27-0000-1000-8000-00805f9b34fb",
+    "firmware": "00002a26-0000-1000-8000-00805f9b34fb",
+    "software": "00002a28-0000-1000-8000-00805f9b34fb",
+}
+
 VERBOSE = False
+# Scan results kept for this bridge run, so a reconnect does not wait for a new scan.
+_found_devices = {}
+_device_info_logged = False
 
 
 def log(msg):
@@ -81,13 +93,17 @@ class BleRing:
     async def open(self):
         from bleak import BleakClient, BleakScanner
 
-        log(f"Looking for ring {self.target} ...")
-        if self.by_name:
-            dev = await BleakScanner.find_device_by_name(self.target, timeout=8.0)
-        else:
-            dev = await BleakScanner.find_device_by_address(self.target, timeout=8.0)
-        if dev is None and self.by_name:
-            raise RuntimeError(f"ring '{self.target}' not found. Wake it and disconnect the phone.")
+        dev = _found_devices.get(self.target)
+        if dev is None:
+            log(f"Looking for ring {self.target} ...")
+            if self.by_name:
+                dev = await BleakScanner.find_device_by_name(self.target, timeout=8.0)
+            else:
+                dev = await BleakScanner.find_device_by_address(self.target, timeout=8.0)
+            if dev is None and self.by_name:
+                raise RuntimeError(f"ring '{self.target}' not found. Wake it and disconnect the phone.")
+            if dev is not None:
+                _found_devices[self.target] = dev
         self.client = BleakClient(dev or self.target, disconnected_callback=self._dropped)
         await self.client.connect(timeout=10.0)
         log(f"BLE connected to {self.client.address}")
@@ -102,6 +118,23 @@ class BleRing:
             has_v2 = True
         self.send(READY, bytes([1 if has_v2 else 0]))
         log(f"Ring ready (big-data service: {'yes' if has_v2 else 'no'})")
+        global _device_info_logged
+        if not _device_info_logged:
+            _device_info_logged = True
+            await self._log_device_info()
+
+    async def _log_device_info(self):
+        """Read the standard Device Information strings. Read only; the ring's settings stay as they are."""
+        parts = []
+        for label, uuid in DEVICE_INFO.items():
+            if self.client.services.get_characteristic(uuid) is None:
+                continue
+            try:
+                raw = await self.client.read_gatt_char(uuid)
+                parts.append(f"{label}={bytes(raw).decode('utf-8', 'replace').strip(chr(0)).strip()}")
+            except Exception as e:  # noqa: BLE001 - informational only
+                parts.append(f"{label}=<{e}>")
+        log("Device info: " + (", ".join(parts) if parts else "no Device Information service"))
 
     def _notify(self, ch, data):
         if VERBOSE:
