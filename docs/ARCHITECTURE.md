@@ -24,8 +24,12 @@ com.krejci.halo
 │  ├─ RingBle.kt            Stateful BLE manager: connect/reconnect, the multi-stage sync state
 │  │                        machine (HR→steps→SpO₂→sleep→stress→HRV), live real-time HR, and the
 │  │                        StateFlows the UI observes (conn, battery, interval, sync, liveHr…).
-│  └─ RingProtocol.kt       Pure, stateless wire-format codec: 16-byte packet + checksum builder,
-│                           little-endian readers, epoch/date helpers. No Android/BLE state.
+│  ├─ RingProtocol.kt       Pure, stateless wire-format codec: 16-byte packet + checksum builder,
+│  │                        little-endian readers, epoch/date helpers. No Android/BLE state.
+│  ├─ RingTransport.kt      The link RingBle sends bytes through, plus RingScheduler (the Handler
+│  │                        seam that lets unit tests run a sync on a virtual clock).
+│  └─ GattTransport.kt      The real BLE GATT link. Debug builds add a fake ring and a TCP bridge
+│                           to a PC for the emulator (src/debug, see ring-bridge.md).
 │
 ├─ data/
 │  ├─ Entities.kt           Room @Entity: samples, sleep, known_rings, workouts.
@@ -78,8 +82,8 @@ com.krejci.halo
   screen file.
 - **No Android types in `domain/`** — it takes primitives/models and returns models, so it can be
   reasoned about (and unit-tested) in isolation.
-- **BLE protocol split**: `RingProtocol` is the pure codec; `RingBle` owns the stateful GATT
-  connection and the sync/live-HR flows. Confirmed wire quirks and HR-history diagnostics are
+- **BLE protocol split**: `RingProtocol` is the pure codec; `RingBle` owns the connection state
+  and the sync/live-HR flows; a `RingTransport` moves the bytes (`GattTransport` on the phone). Confirmed wire quirks and HR-history diagnostics are
   recorded in [RING_PROTOCOL.md](RING_PROTOCOL.md).
 
 ## Threading
