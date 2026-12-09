@@ -84,14 +84,30 @@ async def read_frame(reader):
 class BleRing:
     """One BLE connection to the ring. send(type, payload) pushes frames to the app."""
 
-    def __init__(self, target, by_name, send, on_drop):
+    def __init__(self, target, by_name, send, on_drop, hold=False):
         self.target, self.by_name, self.send, self.on_drop = target, by_name, send, on_drop
+        self.hold = hold
         self.client = None
         self.v2_response = False
+        self.has_v2 = False
         self.closing = False
+
+    @property
+    def connected(self):
+        return self.client is not None and self.client.is_connected
+
+    def attach(self, send, on_drop):
+        """Hand a held link to a new app connection."""
+        self.send, self.on_drop = send, on_drop
 
     async def open(self):
         from bleak import BleakClient, BleakScanner
+
+        if self.connected:  # --hold: the link from an earlier app session is still up
+            log("Reusing the held ring link")
+            self.send(LINK_UP)
+            self.send(READY, bytes([1 if self.has_v2 else 0]))
+            return
 
         dev = _found_devices.get(self.target)
         if dev is None:
@@ -116,6 +132,7 @@ class BleRing:
             await self.client.start_notify(V2_NOTIFY, lambda _c, d: self._notify(CH_BIG_DATA, d))
             self.v2_response = "write-without-response" not in v2.properties
             has_v2 = True
+        self.has_v2 = has_v2
         self.send(READY, bytes([1 if has_v2 else 0]))
         log(f"Ring ready (big-data service: {'yes' if has_v2 else 'no'})")
         global _device_info_logged
@@ -155,6 +172,10 @@ class BleRing:
             await self.client.write_gatt_char(UART_WRITE, data, response=False)
 
     async def close(self):
+        if self.hold and self.connected:
+            self.attach(lambda *_a: None, lambda _r: None)
+            log("App gone; keeping the ring link (--hold)")
+            return
         self.closing = True
         if self.client is not None and self.client.is_connected:
             await self.client.disconnect()
@@ -378,6 +399,7 @@ class Bridge:
     def __init__(self, args):
         self.args = args
         self.busy = False
+        self.held = None  # BleRing kept connected between app sessions with --hold
 
     async def handle(self, reader, writer):
         peer = writer.get_extra_info("peername")
@@ -447,16 +469,50 @@ class Bridge:
     def _make_ring(self, hint, send, on_drop):
         if self.args.fake:
             return FakeRing(send)
+        hold = getattr(self.args, "hold", False)
+        if hold and self.held is not None and self.held.connected:
+            self.held.attach(send, on_drop)
+            return self.held
         if self.args.name:
-            return BleRing(self.args.name, True, send, on_drop)
-        target = self.args.address or hint
-        if not target or target == "00:00:00:00:00:00":
-            return None
-        return BleRing(target, False, send, on_drop)
+            ring = BleRing(self.args.name, True, send, on_drop, hold)
+        else:
+            target = self.args.address or hint
+            if not target or target == "00:00:00:00:00:00":
+                return None
+            ring = BleRing(target, False, send, on_drop, hold)
+        if hold:
+            self.held = ring
+        return ring
+
+
+async def wait_for_ring(target, by_name, seconds):
+    """Scan up to `seconds` before serving. Some rings advertise only briefly (for example right
+    after leaving the charger), so catch that moment and keep the device for later connects."""
+    from bleak import BleakScanner
+
+    want = target if by_name else target.upper()
+    found = asyncio.Event()
+
+    def seen(dev, adv):
+        name = adv.local_name or dev.name or ""
+        if (by_name and name == want) or (not by_name and dev.address.upper() == want):
+            if target not in _found_devices:
+                _found_devices[target] = dev
+                log(f"Found {name or '(no name)'} at {dev.address}, RSSI {adv.rssi}")
+            found.set()
+
+    log(f"Waiting up to {seconds} s for {target} to advertise. Take the ring off its charger now.")
+    async with BleakScanner(seen, scanning_mode="active"):
+        try:
+            await asyncio.wait_for(found.wait(), seconds)
+        except asyncio.TimeoutError:
+            log(f"{target} did not advertise within {seconds} s. The bridge still serves; the app's connect will scan again.")
 
 
 async def serve(args):
     bridge = Bridge(args)
+    if args.wait and not args.fake and (args.name or args.address):
+        await wait_for_ring(args.name or args.address, bool(args.name), args.wait)
     server = await asyncio.start_server(bridge.handle, args.bind, args.port)
     mode = "FAKE ring" if args.fake else (args.name or args.address or "address sent by the app")
     log(f"Ring bridge on {args.bind}:{args.port} -> {mode}")
@@ -475,6 +531,10 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"TCP port (default {DEFAULT_PORT})")
     ap.add_argument("--bind", default="127.0.0.1",
                     help="address to listen on (default 127.0.0.1, which the emulator reaches as 10.0.2.2)")
+    ap.add_argument("--wait", type=int, default=0, metavar="SECONDS",
+                    help="scan up to SECONDS at start-up and remember the ring (for rings that advertise only briefly)")
+    ap.add_argument("--hold", action="store_true",
+                    help="keep the ring connected when the app disconnects, so the next app session reuses it")
     ap.add_argument("-v", "--verbose", action="store_true", help="log every packet in hex")
     args = ap.parse_args(argv)
     VERBOSE = args.verbose
