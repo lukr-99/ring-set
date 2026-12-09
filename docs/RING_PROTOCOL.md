@@ -37,7 +37,7 @@ The remaining payload bytes stay zero before the checksum. Do not append a
 language byte after the seconds; some firmware treats it as date state.
 
 The app sets the ring clock after each successful connection and after a data
-sync. The Control tab also provides a manual **Check & set now** action. This
+sync. Settings → Sync also provides a manual **Ring clock: Set now** action. This
 firmware has no read-clock command, so "check" means writing the current phone
 time and waiting for the ring's acknowledgement.
 
