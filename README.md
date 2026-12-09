@@ -182,6 +182,9 @@ updates: [docs/RELEASING.md](docs/RELEASING.md). Security notes: [SECURITY.md](S
 .\gradlew.bat testDebugUnitTest assembleDebug lintDebug
 ```
 
+To run the app in the Android emulator without a phone, use the fake ring or the PC ring bridge
+(debug builds only): see [docs/ring-bridge.md](docs/ring-bridge.md).
+
 CI runs the same tasks locally through Kiln (`.kiln/workflows/ci.yml`). Details, emulator checks and
 the commit and pull request rules are in [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in
 [CHANGELOG.md](CHANGELOG.md).

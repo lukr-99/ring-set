@@ -51,6 +51,14 @@ sheet (Drive, email, Files, etc.) — useful when the phone isn't tethered to th
   modulo-256 checksum and a timezone-less local-wall epoch, and this firmware returns five-minute
   HR slots. See [docs/RING_PROTOCOL.md](docs/RING_PROTOCOL.md).
 
+## Emulator testing
+
+- The emulator has no real Bluetooth. Debug builds can use a fake ring or the PC ring bridge
+  (`tools/ring-bridge`): launch with `--es ring_transport fake|bridge|ble`. See
+  [docs/ring-bridge.md](docs/ring-bridge.md).
+- Always pass `-s emulator-5554` (or the emulator's serial) to adb when the phone is plugged in too.
+- The ring accepts only one central: disconnect it from the phone before using the real-ring bridge.
+
 ## Pitfalls
 
 - `docs/pitfalls.md` lists mistakes this repository already made. When something fails in a way you
