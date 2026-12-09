@@ -1,5 +1,11 @@
 package com.krejci.halo.ui.screens
 
+import com.krejci.halo.ui.components.lastSyncedText
+import com.krejci.halo.ui.components.EmptyHint
+import com.krejci.halo.ui.components.BluetoothProblems
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.platform.testTag
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,28 +64,35 @@ fun DataScreen(vm: RingViewModel, onExportShare: () -> Unit) {
             "SpO₂, sleep, stress and HRV into the app and keeps CSV copies you can share or pull " +
             "off with pull-data.ps1.")
 
+    Spacer(Modifier.height(10.dp))
+    BluetoothProblems(vm)
+
+    val counts = MetricType.entries.map { m -> m to vm.count(m).collectAsStateWithLifecycle(0).value }
+    val sleepSegs by vm.sleepCount().collectAsStateWithLifecycle(0)
     SectionLabel("Stored")
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            for (m in MetricType.entries) {
-                val c by vm.count(m).collectAsStateWithLifecycle(0)
-                DataRow(m.label, "$c pts", metricColor(m))
-            }
-            val sc by vm.sleepCount().collectAsStateWithLifecycle(0)
-            DataRow("Sleep", "$sc segs", SleepColor)
+        if (counts.all { it.second == 0 } && sleepSegs == 0) {
+            EmptyHint("Nothing stored yet", "Put the ring on, keep it close, and tap Sync now. Readings show up here.")
+        } else Column(Modifier.padding(horizontal = 16.dp)) {
+            for ((m, c) in counts) DataRow(m.label, "$c pts", metricColor(m))
+            DataRow("Sleep", "$sleepSegs segs", SleepColor)
         }
     }
     Spacer(Modifier.height(14.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Button(onClick = { vm.sync() }, enabled = !syncing, modifier = Modifier.weight(1f)) {
+        Button(onClick = { vm.sync() }, enabled = !syncing, modifier = Modifier.weight(1f).testTag("sync_now")) {
+            if (syncing) {
+                CircularProgressIndicator(Modifier.size(18.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+            }
             Text(if (syncing) "Syncing…" else "Sync now")
         }
-        OutlinedButton(onClick = onExportShare, modifier = Modifier.weight(1f)) { Text("Export & share") }
+        OutlinedButton(onClick = onExportShare, modifier = Modifier.weight(1f).testTag("export_share")) { Text("Export & share") }
     }
     Spacer(Modifier.height(10.dp))
     Text(
-        if (vm.lastSync > 0L) "Last synced ${fmtSync(vm.lastSync)}" else "Not synced yet",
-        Modifier.fillMaxWidth(), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+        lastSyncedText(vm.lastSync),
+        Modifier.fillMaxWidth(), fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
     )
 
     SectionLabel("Backup & restore")
@@ -91,14 +104,14 @@ fun DataScreen(vm: RingViewModel, onExportShare: () -> Unit) {
             Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Auto-sync", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                    Text("Pulls new data about every ${vm.lastInterval} min while the app is open", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Pulls new data about every ${vm.lastInterval} min while the app is open", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(checked = vm.autoSyncEnabled, onCheckedChange = { vm.setAutoSync(it) })
+                Switch(checked = vm.autoSyncEnabled, onCheckedChange = { vm.setAutoSync(it) }, modifier = Modifier.testTag("switch_auto_sync"))
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Continuous HR logging", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                    Text("Now in the Control tab under \"Background logging\", with keep-alive and battery controls.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Now in the Control tab under \"Background logging\", with keep-alive and battery controls.", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -138,22 +151,22 @@ private fun BackupCard(vm: RingViewModel) {
                 "Save everything — heart rate, steps, sleep, workouts and your profile — to one JSON " +
                     "file, then restore it after reinstalling. This is the only way your history " +
                     "survives an uninstall.",
-                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     onClick = { saveLauncher.launch("halo-backup-${fmtStamp()}.json") },
-                    enabled = !busy, modifier = Modifier.weight(1f),
+                    enabled = !busy, modifier = Modifier.weight(1f).testTag("backup"),
                 ) { Text("Back up") }
                 OutlinedButton(
                     onClick = { openLauncher.launch(arrayOf("application/json", "*/*")) },
-                    enabled = !busy, modifier = Modifier.weight(1f),
+                    enabled = !busy, modifier = Modifier.weight(1f).testTag("restore"),
                 ) { Text("Restore") }
             }
             if (status.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
-                Text(status, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(status, fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
         }
     }
@@ -193,10 +206,8 @@ private fun DataRow(name: String, value: String, color: Color) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(12.dp))
         Text(name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-        Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodyMedium.fontSize)
     }
 }
-
-private fun fmtSync(ms: Long) = java.text.SimpleDateFormat("MMM d, HH:mm", java.util.Locale.US).format(java.util.Date(ms))
 
 private fun fmtStamp() = java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date())

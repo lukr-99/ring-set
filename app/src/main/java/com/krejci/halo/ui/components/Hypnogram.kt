@@ -16,6 +16,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.krejci.halo.ui.LocalDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,14 +48,27 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** Sleep-stage accent colors. Stage codes: 2 light, 3 deep, 4 rem, 5 awake. */
-fun sleepStageColor(stage: Int): Color = when (stage) {
-    5 -> Color(0xFFFBBF24) // awake — amber
-    4 -> Color(0xFFC4B5FD) // rem — light violet
-    2 -> Color(0xFF818CF8) // light — violet
-    3 -> Color(0xFF5B54E0) // deep — deep indigo
+/**
+ * Sleep-stage accent colors. Stage codes: 2 light, 3 deep, 4 rem, 5 awake. The light set is darker
+ * so each stage keeps 3:1 or more on a white card.
+ */
+fun sleepStageColor(stage: Int, dark: Boolean): Color = if (dark) when (stage) {
+    5 -> Color(0xFFFBBF24) // awake - amber
+    4 -> Color(0xFFC4B5FD) // rem - light violet
+    2 -> Color(0xFF818CF8) // light - violet
+    3 -> Color(0xFF5B54E0) // deep - deep indigo
+    else -> Color(0xFF64748B)
+} else when (stage) {
+    5 -> Color(0xFFB45309)
+    4 -> Color(0xFF8B5CF6)
+    2 -> Color(0xFF3B82F6)
+    3 -> Color(0xFF4338CA)
     else -> Color(0xFF64748B)
 }
+
+@Composable
+@ReadOnlyComposable
+fun sleepStageColor(stage: Int): Color = sleepStageColor(stage, LocalDarkTheme.current)
 
 fun sleepStageLabel(stage: Int) = when (stage) { 5 -> "Awake"; 4 -> "REM"; 2 -> "Light"; 3 -> "Deep"; else -> "?" }
 
@@ -67,6 +84,7 @@ private const val SLEEP_GAP_TOL_S = 10 * 60L
 @Composable
 fun Hypnogram(segments: List<SleepSegment>, modifier: Modifier = Modifier) {
     if (segments.isEmpty()) return
+    val dark = LocalDarkTheme.current
     val axisArgb = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
     val scrubColor = MaterialTheme.colorScheme.onSurface
     val outlineColor = MaterialTheme.colorScheme.onSurface
@@ -99,16 +117,16 @@ fun Hypnogram(segments: List<SleepSegment>, modifier: Modifier = Modifier) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(10.dp).clip(CircleShape).background(sleepStageColor(sel.stage)))
                     Spacer(Modifier.width(8.dp))
-                    Text(sleepStageLabel(sel.stage), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
+                    Text(sleepStageLabel(sel.stage), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.bodyMedium.fontSize)
                     Spacer(Modifier.width(8.dp))
                     Text("${fmtDur(sel.durationMin)} · ${fmtClk(sel.epoch)}–${fmtClk(endEpoch)}",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodyMedium.fontSize)
                 }
             } else {
                 Text(
                     if (zoom.zoomed) "Drag to pan · double-tap to reset zoom"
                     else "Tap a stage to inspect · pinch to zoom",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize,
                 )
             }
         }
@@ -116,6 +134,7 @@ fun Hypnogram(segments: List<SleepSegment>, modifier: Modifier = Modifier) {
 
         Canvas(
             Modifier.fillMaxWidth().height(150.dp)
+                .semantics { contentDescription = hypnogramSummary(segments) }
                 .zoomPan(zoom)
                 .pointerInput(segments) {
                     detectTapGestures(
@@ -145,7 +164,7 @@ fun Hypnogram(segments: List<SleepSegment>, modifier: Modifier = Modifier) {
                     val w = (x1 - x0).coerceAtLeast(1.5f)
                     val isSel = i == selected
                     drawRoundRect(
-                        color = sleepStageColor(s.stage).copy(alpha = if (selected < 0 || isSel) 1f else 0.55f),
+                        color = sleepStageColor(s.stage, dark).copy(alpha = if (selected < 0 || isSel) 1f else 0.55f),
                         topLeft = Offset(x0, top), size = Size(w, h), cornerRadius = CornerRadius(4f, 4f),
                     )
                     // stepped connector joining the stages; dashed across a missing-data gap
@@ -219,6 +238,15 @@ fun MiniLine(points: List<Point>, color: Color, modifier: Modifier = Modifier, l
         drawPath(line, color, style = Stroke(width = 2.4f))
         if (labeled) drawCircle(color, 4f, Offset(px(points.size - 1), py(points.last().value)))
     }
+}
+
+/** One sentence for screen readers: total time in each stage. */
+private fun hypnogramSummary(segments: List<SleepSegment>): String {
+    val parts = listOf(3, 2, 4, 5).mapNotNull { stage ->
+        val min = segments.filter { it.stage == stage }.sumOf { it.durationMin }
+        if (min > 0) "${sleepStageLabel(stage)} ${fmtDur(min)}" else null
+    }
+    return "Sleep stages chart. " + parts.joinToString(", ")
 }
 
 private fun fmtDur(min: Int): String { val h = min / 60; val m = min % 60; return if (h > 0) "${h}h ${m}m" else "${m}m" }

@@ -1,5 +1,14 @@
 package com.krejci.halo.ui.screens
 
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.Icons
+import com.krejci.halo.ui.components.EmptyHint
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -97,10 +106,8 @@ fun SleepScreen(vm: RingViewModel) {
     )
 
     if (nights.isEmpty()) {
-        Spacer(Modifier.height(40.dp))
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Text("Sync the ring on the Data tab after a night's sleep.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Spacer(Modifier.height(24.dp))
+        EmptyHint("No sleep yet", "Wear the ring overnight, then sync it on the Data tab in the morning.", icon = Icons.Rounded.Bedtime)
         return
     }
 
@@ -117,7 +124,7 @@ fun SleepScreen(vm: RingViewModel) {
                 Text("No sleep recorded", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.height(4.dp))
                 Text("The ring logs sleep automatically while you wear it — nothing was recorded for this night.",
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     } else {
@@ -126,11 +133,11 @@ fun SleepScreen(vm: RingViewModel) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(22.dp)) {
             Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(fmtHM(night.asleepMin), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
-                    Text("${fmtTime(night.start)} – ${fmtTime(night.end)}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(fmtHM(night.asleepMin), fontSize = MaterialTheme.typography.headlineLarge.fontSize, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
+                    Text("${fmtTime(night.start)} – ${fmtTime(night.end)}", fontSize = MaterialTheme.typography.bodyMedium.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(10.dp))
-                    Text(night.quality, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = SleepColor)
-                    Text("${night.efficiencyPct}% efficient · ${night.awakenings} wake-ups", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(night.quality, fontSize = MaterialTheme.typography.titleMedium.fontSize, fontWeight = FontWeight.Bold, color = SleepColor)
+                    Text("${night.efficiencyPct}% efficient · ${night.awakenings} wake-ups", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 ArcGauge(night.score / 100f, SleepColor, night.score.toString(), "score", diameter = 128)
             }
@@ -172,7 +179,7 @@ fun SleepScreen(vm: RingViewModel) {
                 if (sleepHr.size >= 2 || sleepSpo2.size >= 2) {
                     SleepVitals(sleepHr, sleepSpo2, metricColor(MetricType.HR), metricColor(MetricType.SPO2))
                 } else {
-                    Text("Not enough overnight HR/SpO₂ to chart.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Not enough overnight HR/SpO₂ to chart.", fontSize = MaterialTheme.typography.bodyMedium.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -184,13 +191,13 @@ fun SleepScreen(vm: RingViewModel) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Sleep goal · ${fmtHours(profile.goalSleepHours)}", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                Text("Bedtime ${fmtClock(profile.bedtimeMin)} · Wake ${fmtClock(profile.wakeMin)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Bedtime ${fmtClock(profile.bedtimeMin)} · Wake ${fmtClock(profile.wakeMin)}", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val reached = (night.asleepMin / (profile.goalSleepHours * 60f)).coerceIn(0f, 1f)
                 Spacer(Modifier.height(8.dp))
                 Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
                     Box(Modifier.fillMaxWidth(reached).height(8.dp).clip(CircleShape).background(SleepColor))
                 }
-                Text("${(reached * 100).roundToInt()}% of goal last night", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                Text("${(reached * 100).roundToInt()}% of goal last night", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
             }
             Spacer(Modifier.width(12.dp))
             OutlinedButton(onClick = { showGoal = true }) { Text("Set goal") }
@@ -210,17 +217,19 @@ private data class DaySlot(val dayMidnight: Long, val night: NightSleep?)
 @Composable
 private fun WeekStrip(week: List<DaySlot>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val maxMin = (week.mapNotNull { it.night?.asleepMin }.maxOrNull() ?: 1).coerceAtLeast(1)
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    Row(modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         week.forEachIndexed { i, s ->
             val n = s.night
             val on = i == selected
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
                     .background(if (on) SleepColor.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable { onSelect(i) }.padding(vertical = 9.dp, horizontal = 1.dp),
+                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) })
+                    .semantics { contentDescription = "${fmtDowMid(s.dayMidnight)}, " + (if (n != null) "${fmtHShort(n.asleepMin)} asleep" else "no sleep recorded") }
+                    .heightIn(min = 48.dp).padding(vertical = 9.dp, horizontal = 1.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(fmtDowMid(s.dayMidnight), fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
+                Text(fmtDowMid(s.dayMidnight), fontSize = MaterialTheme.typography.labelSmall.fontSize, fontWeight = FontWeight.SemiBold,
                     color = if (on) SleepColor else MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(6.dp))
                 Box(Modifier.height(42.dp).width(11.dp), contentAlignment = Alignment.BottomCenter) {
@@ -236,7 +245,7 @@ private fun WeekStrip(week: List<DaySlot>, selected: Int, modifier: Modifier = M
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(if (n != null) fmtHShort(n.asleepMin) else "–", fontSize = 10.sp,
+                Text(if (n != null) fmtHShort(n.asleepMin) else "–", fontSize = MaterialTheme.typography.labelSmall.fontSize,
                     color = if (n != null && on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -270,7 +279,7 @@ private fun LegendDot(stage: Int) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(9.dp).clip(CircleShape).background(sleepStageColor(stage)))
         Spacer(Modifier.width(5.dp))
-        Text(sleepStageLabel(stage), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(sleepStageLabel(stage), fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -280,8 +289,8 @@ private fun LegendVital(color: Color, label: String, value: String) {
         Box(Modifier.size(9.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(6.dp))
         Column {
-            Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            Text(label, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -293,8 +302,8 @@ private fun StageBar(stage: Int, mins: Int, pct: Float) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(sleepStageColor(stage)))
             Spacer(Modifier.width(10.dp))
             Text(sleepStageLabel(stage), Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-            Text(fmtHM(mins), color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            if (stage != 5) Text("  ${(pct * 100).roundToInt()}%", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            Text(fmtHM(mins), color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.SemiBold)
+            if (stage != 5) Text("  ${(pct * 100).roundToInt()}%", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
         }
         Spacer(Modifier.height(6.dp))
         Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
@@ -315,11 +324,11 @@ private fun SleepGoalSheet(bed: Int, wake: Int, onDismiss: () -> Unit, onSave: (
         title = { Text("Sleep goal") },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Text("Drag the bedtime and wake-up handles.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Drag the bedtime and wake-up handles.", fontSize = MaterialTheme.typography.bodyMedium.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
                 SleepGoalDial(b, w, onChange = { nb, nw -> b = nb; w = nw })
                 Spacer(Modifier.height(10.dp))
-                Text("Sleep time: ${fmtHM(windowMin)}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = SleepColor)
+                Text("Sleep time: ${fmtHM(windowMin)}", fontSize = MaterialTheme.typography.bodyLarge.fontSize, fontWeight = FontWeight.Bold, color = SleepColor)
             }
         },
     )
@@ -327,7 +336,7 @@ private fun SleepGoalSheet(bed: Int, wake: Int, onDismiss: () -> Unit, onSave: (
 
 @Composable
 private fun SleepLabel(text: String) =
-    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize, fontWeight = FontWeight.Bold,
         letterSpacing = 1.4.sp, modifier = Modifier.padding(top = 22.dp, bottom = 8.dp, start = 2.dp))
 
 private fun fmtHM(min: Int): String { val h = min / 60; val m = min % 60; return if (h > 0) "${h}h ${m}m" else "${m}m" }

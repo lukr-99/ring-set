@@ -1,5 +1,11 @@
 package com.krejci.halo.ui.screens
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import com.krejci.halo.ui.contentOn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -94,7 +100,7 @@ fun StatsScreen(vm: RingViewModel) {
                     Text(
                         "No ${metric.label.lowercase()} in $scope.\n" +
                             "Newest reading is ${ago(points.last().epoch)} — tap Measure above to refresh.",
-                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = MaterialTheme.typography.bodyMedium.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             } else {
@@ -134,7 +140,7 @@ fun StatsScreen(vm: RingViewModel) {
 
 @Composable
 private fun MetricChips(selected: MetricType, onSelect: (MetricType) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (m in MetricType.entries) {
             val on = m == selected
             val c = metricColor(m)
@@ -142,11 +148,13 @@ private fun MetricChips(selected: MetricType, onSelect: (MetricType) -> Unit) {
                 Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                     .background(if (on) c.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant)
                     .border(1.dp, if (on) c else Color.Transparent, RoundedCornerShape(12.dp))
-                    .clickable { onSelect(m) }.padding(vertical = 10.dp),
+                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(m) })
+                    .testTag("metric_${m.short.lowercase()}")
+                    .heightIn(min = 48.dp).padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(m.short, color = if (on) c else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
     }
@@ -156,9 +164,9 @@ private fun MetricChips(selected: MetricType, onSelect: (MetricType) -> Unit) {
 private fun StatTile(k: String, v: String, u: String, color: Color, modifier: Modifier) {
     Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(15.dp)) {
         Column(Modifier.padding(vertical = 11.dp, horizontal = 10.dp)) {
-            Text(k.uppercase(), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(v, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = color)
-            Text(u, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(k.uppercase(), fontSize = MaterialTheme.typography.labelSmall.fontSize, letterSpacing = 1.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(v, fontSize = MaterialTheme.typography.titleMedium.fontSize, fontWeight = FontWeight.SemiBold, color = color)
+            Text(u, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -193,16 +201,16 @@ private fun LiveMeasureCard(vm: RingViewModel, metric: MetricType, color: Color,
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(if (streaming) color else color.copy(alpha = 0.35f)))
                 Spacer(Modifier.width(7.dp))
-                Text("LIVE ${metric.short}", fontSize = 11.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold, color = color)
+                Text("LIVE ${metric.short}", fontSize = MaterialTheme.typography.labelSmall.fontSize, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold, color = color)
                 Spacer(Modifier.weight(1f))
                 LiveActionButton(isHr, measuring, syncing, workoutActive, color, onToggleHr = { measuring = !measuring }, onSync = { vm.sync() })
             }
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(bigValue, fontSize = 46.sp, fontWeight = FontWeight.ExtraBold, color = color)
+                Text(bigValue, fontSize = MaterialTheme.typography.displaySmall.fontSize, fontWeight = FontWeight.ExtraBold, color = color)
                 if (metric.unit.isNotEmpty()) {
                     Spacer(Modifier.width(6.dp))
-                    Text(metric.unit, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
+                    Text(metric.unit, fontSize = MaterialTheme.typography.bodyMedium.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                 }
             }
             val footer = when {
@@ -212,10 +220,10 @@ private fun LiveMeasureCard(vm: RingViewModel, metric: MetricType, color: Color,
                 latest != null -> "Latest reading ${ago(latest.epoch)}"
                 else -> "No readings yet — tap Measure."
             }
-            Text(footer, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(footer, fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!isHr) {
                 Text("Sampled by the ring on its own cycle; Measure pulls the freshest value.",
-                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -229,23 +237,25 @@ private fun LiveActionButton(
     val pad = PaddingValues(horizontal = 18.dp, vertical = 6.dp)
     if (isHr) {
         Button(
+            modifier = Modifier.testTag("measure"),
             onClick = onToggleHr,
             enabled = measuring || !workoutActive,
             contentPadding = pad,
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (measuring) MaterialTheme.colorScheme.surfaceVariant else color,
-                contentColor = if (measuring) MaterialTheme.colorScheme.onSurface else Color.White,
+                contentColor = if (measuring) MaterialTheme.colorScheme.onSurface else contentOn(color),
             ),
         ) { Text(if (measuring) "Stop" else "Measure", fontWeight = FontWeight.SemiBold) }
     } else {
         Button(
+            modifier = Modifier.testTag("measure"),
             onClick = onSync,
             enabled = !syncing,
             contentPadding = pad,
-            colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = contentOn(color)),
         ) {
             if (syncing) {
-                CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+                CircularProgressIndicator(Modifier.size(16.dp), color = contentOn(color), strokeWidth = 2.dp)
                 Spacer(Modifier.width(8.dp))
                 Text("Reading…", fontWeight = FontWeight.SemiBold)
             } else Text("Measure", fontWeight = FontWeight.SemiBold)

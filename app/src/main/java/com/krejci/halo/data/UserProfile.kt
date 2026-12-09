@@ -3,7 +3,7 @@ package com.krejci.halo.data
 import android.content.SharedPreferences
 import java.util.Calendar
 
-enum class Sex(val label: String) { UNSPECIFIED("—"), MALE("Male"), FEMALE("Female"), OTHER("Other") }
+enum class Sex(val label: String) { UNSPECIFIED("Not set"), MALE("Male"), FEMALE("Female"), OTHER("Other") }
 
 /**
  * User-entered profile. Drives personalised interpretation of the metrics (age-adjusted HRV,

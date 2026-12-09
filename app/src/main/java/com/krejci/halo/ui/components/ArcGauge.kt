@@ -1,5 +1,8 @@
 package com.krejci.halo.ui.components
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.krejci.halo.ui.status
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,14 +45,19 @@ fun ArcGauge(
     val p by animateFloatAsState(progress.coerceIn(0f, 1f), tween(700), label = "gauge")
     val track = MaterialTheme.colorScheme.surfaceVariant
     val tickColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-    val redline = Color(0xFFFB7185)
+    val redline = MaterialTheme.status.danger
     val onSurf = MaterialTheme.colorScheme.onSurface
     val onVar = MaterialTheme.colorScheme.onSurfaceVariant
 
     val startDeg = 135f
     val sweepDeg = 270f
 
-    Box(modifier.size(diameter.dp), contentAlignment = Alignment.Center) {
+    Box(
+        modifier.size(diameter.dp).semantics(mergeDescendants = true) {
+            contentDescription = "Gauge: $centerValue, $centerLabel"
+        },
+        contentAlignment = Alignment.Center,
+    ) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = size.minDimension * 0.10f
             val pad = stroke / 2f + size.minDimension * 0.10f
@@ -87,8 +95,8 @@ fun ArcGauge(
             drawCircle(color.copy(alpha = 0.35f), stroke * 0.9f, Offset(ex, ey), style = Stroke(2f))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(centerValue, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = onSurf)
-            Text(centerLabel, fontSize = 11.sp, color = onVar)
+            Text(centerValue, fontSize = MaterialTheme.typography.headlineMedium.fontSize, fontWeight = FontWeight.ExtraBold, color = onSurf)
+            Text(centerLabel, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = onVar)
         }
     }
 }

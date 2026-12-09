@@ -38,6 +38,9 @@ import kotlinx.coroutines.launch
 
 data class ScannedRing(val mac: String, val name: String, val rssi: Int)
 
+/** Why the last attempt to add a ring did not work. The Ring tab shows a card for each. */
+enum class ScanProblem { PERMISSION_DENIED, BLUETOOTH_OFF, NO_RING }
+
 class RingViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("halo", Context.MODE_PRIVATE)
     private val repo = RingRepository(app)
@@ -104,7 +107,7 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     // ---- appearance (theme mode + accent) ----
-    var themeMode by mutableStateOf(ThemeMode.from(prefs.getString("theme_mode", null)))
+    var themeMode by mutableStateOf(ThemeMode.fromName(prefs.getString("theme_mode", null)))
         private set
     var accent by mutableStateOf(Accent.from(prefs.getString("accent", null)))
         private set
@@ -224,6 +227,9 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
 
     val scanResults = MutableStateFlow<List<ScannedRing>>(emptyList())
     val scanning = MutableStateFlow(false)
+    /** Set when a scan could not start or found nothing; cleared when the next scan starts. */
+    val scanProblem = MutableStateFlow<ScanProblem?>(null)
+    fun reportScanProblem(p: ScanProblem?) { scanProblem.value = p }
 
     // ---- camera shutter (ring gesture → tap the system camera's shutter) ----
     // In camera mode the ring's motion sensor fires "take photo" on a shake OR a firm tap. This is a
@@ -399,14 +405,21 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
 
     @SuppressLint("MissingPermission")
     fun startScan() {
-        val adapter = (getApplication<Application>().getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter ?: return
-        val scanner = adapter.bluetoothLeScanner ?: return
+        scanProblem.value = null
+        val adapter = (getApplication<Application>().getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
+        // No adapter, or Bluetooth switched off (then the scanner is null): the user has to turn it on.
+        val scanner = if (adapter?.isEnabled == true) adapter.bluetoothLeScanner else null
+        if (scanner == null) { scanProblem.value = ScanProblem.BLUETOOTH_OFF; return }
         scanResults.value = emptyList(); scanning.value = true
-        try { scanner.startScan(scanCb) } catch (_: Exception) {}
+        try { scanner.startScan(scanCb) } catch (_: SecurityException) {
+            // The permission was taken away between the check and the scan.
+            scanning.value = false; scanProblem.value = ScanProblem.PERMISSION_DENIED; return
+        } catch (_: Exception) {}
         viewModelScope.launch {
             kotlinx.coroutines.delay(9000)
             try { scanner.stopScan(scanCb) } catch (_: Exception) {}
             scanning.value = false
+            if (scanResults.value.isEmpty()) scanProblem.value = ScanProblem.NO_RING
         }
     }
 }

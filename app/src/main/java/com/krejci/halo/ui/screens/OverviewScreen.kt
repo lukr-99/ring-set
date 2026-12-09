@@ -1,5 +1,15 @@
 package com.krejci.halo.ui.screens
 
+import com.krejci.halo.ui.components.lastSyncedText
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.Icons
+import com.krejci.halo.ui.status
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -84,21 +94,25 @@ fun OverviewScreen(vm: RingViewModel) {
             "breakdown) blends steps (today), sleep (last night), resting HR and HRV (7-day). Each " +
             "insight is tagged with the window it covers. General guidance — not medical advice.")
 
+    Text(lastSyncedText(vm.lastSync), Modifier.testTag("last_synced"),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(10.dp))
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(22.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             Column(
-                Modifier.clip(RoundedCornerShape(16.dp)).clickable { showBreakdown = true }.padding(horizontal = 8.dp, vertical = 4.dp),
+                Modifier.clip(RoundedCornerShape(16.dp))
+                    .clickable(role = Role.Button, onClickLabel = "Show the wellness breakdown") { showBreakdown = true }
+                    .testTag("wellness_breakdown").padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 ArcGauge(score.score / 100f, MaterialTheme.colorScheme.primary, score.score.toString(), score.label)
-                Text("Wellness ⓘ", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Wellness ⓘ", fontSize = MaterialTheme.typography.bodySmall.fontSize, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val goal = profile.goalSteps.coerceAtLeast(1)
                 ArcGauge((stepsToday ?: 0).toFloat() / goal, metricColor(MetricType.STEPS),
                     stepsToday?.toString() ?: "—", "of $goal")
-                Text("Steps today", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Steps today", fontSize = MaterialTheme.typography.bodySmall.fontSize, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -132,23 +146,23 @@ private fun WellnessDialog(score: ActivityScore, onDismiss: () -> Unit) {
         text = {
             Column(Modifier.fillMaxWidth()) {
                 Text("A weighted blend — each part contributes up to its share of 100. Missing data is left out and the rest re-weighted.",
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
                 if (score.parts.isEmpty()) {
-                    Text("No data yet — sync the ring and fill in your profile.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("No data yet. Sync the ring and fill in your profile.", fontSize = MaterialTheme.typography.bodyMedium.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     for (p in score.parts) {
                         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(p.label, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
-                                Text(p.detail, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(p.label, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.bodyMedium.fontSize)
+                                Text(p.detail, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(Modifier.height(4.dp))
                                 Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
                                     Box(Modifier.fillMaxWidth((p.got / p.max).coerceIn(0f, 1f)).height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
                                 }
                             }
                             Spacer(Modifier.width(12.dp))
-                            Text("${p.got.roundToInt()}/${p.max.roundToInt()}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            Text("${p.got.roundToInt()}/${p.max.roundToInt()}", fontSize = MaterialTheme.typography.bodySmall.fontSize, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
@@ -160,24 +174,33 @@ private fun WellnessDialog(score: ActivityScore, onDismiss: () -> Unit) {
 @Composable
 private fun InsightCard(ins: Insight) {
     val c = when (ins.severity) {
-        Severity.GOOD -> Color(0xFF34D399)
+        Severity.GOOD -> MaterialTheme.status.success
         Severity.INFO -> MaterialTheme.colorScheme.primary
-        Severity.WARN -> Color(0xFFFB7185)
+        Severity.WARN -> MaterialTheme.status.danger
     }
+    val icon = when (ins.severity) {
+        Severity.GOOD -> Icons.Rounded.CheckCircle
+        Severity.INFO -> Icons.Rounded.Info
+        Severity.WARN -> Icons.Rounded.Warning
+    }
+    val severityWord = when (ins.severity) { Severity.GOOD -> "Good"; Severity.INFO -> "Note"; Severity.WARN -> "Needs attention" }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(16.dp)) {
         Row(Modifier.fillMaxWidth().padding(14.dp)) {
             Box(Modifier.width(4.dp).height(38.dp).clip(RoundedCornerShape(2.dp)).background(c))
             Spacer(Modifier.width(12.dp))
+            // An icon says the severity too, so it is not carried by color alone.
+            Icon(icon, severityWord, tint = c, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(ins.title, Modifier.weight(1f), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                     if (ins.basis.isNotBlank()) {
                         Box(Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                            Text(ins.basis, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(ins.basis, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
-                Text(ins.detail, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(ins.detail, fontSize = MaterialTheme.typography.bodyMedium.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -187,9 +210,9 @@ private fun InsightCard(ins: Insight) {
 private fun MiniTile(k: String, v: String, u: String, color: Color, modifier: Modifier) {
     Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(vertical = 14.dp, horizontal = 12.dp)) {
-            Text(k.uppercase(), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(v, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = color)
-            Text(u, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(k.uppercase(), fontSize = MaterialTheme.typography.labelSmall.fontSize, letterSpacing = 1.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(v, fontSize = MaterialTheme.typography.headlineSmall.fontSize, fontWeight = FontWeight.Bold, color = color)
+            Text(u, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

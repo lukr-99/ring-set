@@ -1,5 +1,7 @@
 package com.krejci.halo.ui.components
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +29,13 @@ import kotlin.math.roundToInt
  * A dual-axis overnight chart: heart rate (left axis) and blood oxygen (right axis) plotted over the
  * same time span, each on its own scale with min/max value labels so both lines are readable.
  */
+private fun vitalsSummary(hr: List<Point>, spo2: List<Point>): String {
+    val parts = ArrayList<String>()
+    if (hr.isNotEmpty()) parts += "heart rate ${hr.minOf { it.value }.toInt()} to ${hr.maxOf { it.value }.toInt()} bpm"
+    if (spo2.isNotEmpty()) parts += "blood oxygen ${spo2.minOf { it.value }.toInt()} to ${spo2.maxOf { it.value }.toInt()} percent"
+    return "Overnight chart: " + parts.joinToString(", ")
+}
+
 @Composable
 fun SleepVitals(hr: List<Point>, spo2: List<Point>, hrColor: Color, spo2Color: Color, modifier: Modifier = Modifier) {
     if (hr.size < 2 && spo2.size < 2) return
@@ -36,6 +45,7 @@ fun SleepVitals(hr: List<Point>, spo2: List<Point>, hrColor: Color, spo2Color: C
     val zoom = rememberZoomPan(hr, spo2)
     Canvas(
         modifier.fillMaxWidth().height(150.dp)
+            .semantics { contentDescription = vitalsSummary(hr, spo2) }
             .zoomPan(zoom)
             .pointerInput(hr, spo2) { detectTapGestures(onDoubleTap = { zoom.reset() }) },
     ) {
@@ -82,7 +92,7 @@ fun SleepVitals(hr: List<Point>, spo2: List<Point>, hrColor: Color, spo2Color: C
         }
 
         // gridlines
-        val grid = Color.White.copy(alpha = 0.05f)
+        val grid = Color(axisArgb).copy(alpha = 0.12f)
         drawLine(grid, Offset(leftInset, plotTop), Offset(size.width - rightInset, plotTop), 1f)
         drawLine(grid, Offset(leftInset, plotBottom), Offset(size.width - rightInset, plotBottom), 1f)
 

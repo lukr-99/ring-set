@@ -2,7 +2,10 @@ package com.krejci.halo.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,7 +27,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun SectionLabel(text: String) =
     Text(
-        text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+        text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize, fontWeight = FontWeight.Bold,
         letterSpacing = 1.4.sp, modifier = Modifier.padding(top = 22.dp, bottom = 8.dp, start = 2.dp),
     )
 
@@ -36,12 +39,15 @@ fun ChoiceChip(label: String, selected: Boolean, modifier: Modifier = Modifier, 
         modifier.clip(RoundedCornerShape(12.dp))
             .background(if (selected) c.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant)
             .border(1.dp, if (selected) c else Color.Transparent, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick).padding(vertical = 11.dp),
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label, color = if (selected) c else MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.Center,
+            fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.SemiBold,
+            // Two lines, so a long label or a large system font never cuts a word off.
+            maxLines = 2, softWrap = true, textAlign = TextAlign.Center,
         )
     }
 }
@@ -55,18 +61,19 @@ fun ChoiceChip(label: String, selected: Boolean, modifier: Modifier = Modifier, 
 fun SegmentedTabs(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant).padding(3.dp),
+            .background(MaterialTheme.colorScheme.surfaceVariant).padding(3.dp).selectableGroup(),
     ) {
         options.forEachIndexed { i, label ->
             val on = i == selected
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
                     .background(if (on) MaterialTheme.colorScheme.surface else Color.Transparent)
-                    .clickable { onSelect(i) }.padding(vertical = 7.dp),
+                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) })
+                    .heightIn(min = 48.dp).padding(vertical = 7.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    label, fontSize = 12.sp, maxLines = 1,
+                    label, fontSize = MaterialTheme.typography.bodySmall.fontSize, maxLines = 1,
                     color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                 )

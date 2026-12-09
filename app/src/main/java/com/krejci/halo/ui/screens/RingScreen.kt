@@ -1,5 +1,11 @@
 package com.krejci.halo.ui.screens
 
+import com.krejci.halo.ui.components.BluetoothProblems
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import com.krejci.halo.ui.status
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -56,23 +63,24 @@ fun RingScreen(vm: RingViewModel, onScan: () -> Unit) {
             "at a time.")
 
     Spacer(Modifier.height(14.dp))
+    BluetoothProblems(vm, onScan = onScan, showNoRing = true)
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
         Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 val statusText = when (conn) { Conn.CONNECTED -> "Connected"; Conn.CONNECTING -> "Connecting…"; else -> "Not connected" }
-                val statusColor = if (conn == Conn.CONNECTED) Color(0xFF34D399) else MaterialTheme.colorScheme.onSurfaceVariant
-                Text(statusText, color = statusColor, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text("Colmi R04", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                val statusColor = if (conn == Conn.CONNECTED) MaterialTheme.status.success else MaterialTheme.colorScheme.onSurfaceVariant
+                Text(statusText, color = statusColor, fontWeight = FontWeight.Bold, fontSize = MaterialTheme.typography.titleMedium.fontSize)
+                Text("Colmi R04", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodyMedium.fontSize)
                 if (conn != Conn.CONNECTED) {
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = { vm.readBattery() }) { Text("Connect") }
+                    OutlinedButton(onClick = { vm.readBattery() }, modifier = Modifier.testTag("ring_connect")) { Text("Connect") }
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val b = battery
-                Text(if (b != null) "${b.level}%" else "—", fontSize = 30.sp, fontWeight = FontWeight.Bold,
-                    color = if (b != null && b.level < 20) Color(0xFFFB7185) else MaterialTheme.colorScheme.primary)
-                Text(if (battery?.charging == true) "charging" else "battery", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (b != null) "${b.level}%" else "—", fontSize = MaterialTheme.typography.headlineLarge.fontSize, fontWeight = FontWeight.Bold,
+                    color = if (b != null && b.level < 20) MaterialTheme.status.danger else MaterialTheme.colorScheme.primary)
+                Text(if (battery?.charging == true) "charging" else "battery", fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -84,13 +92,13 @@ fun RingScreen(vm: RingViewModel, onScan: () -> Unit) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             for (r in rings) {
                 val active = r.mac == vm.activeMac()
-                Row(Modifier.fillMaxWidth().clickable { vm.setActiveRing(r.mac, r.name) }.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().selectable(selected = active, role = Role.RadioButton) { vm.setActiveRing(r.mac, r.name) }.heightIn(min = 48.dp).padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(r.name, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                        Text(r.mac, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(r.mac, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (active) Text("active", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    else Text("use", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    if (active) Text("active", color = MaterialTheme.colorScheme.primary, fontSize = MaterialTheme.typography.bodySmall.fontSize, fontWeight = FontWeight.Bold)
+                    else Text("use", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                     IconButton(onClick = { renaming = r }) {
                         Icon(Icons.Rounded.Edit, "Rename", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                     }
@@ -104,12 +112,12 @@ fun RingScreen(vm: RingViewModel, onScan: () -> Unit) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 for (s in scanResults) {
-                    Row(Modifier.fillMaxWidth().clickable { vm.setActiveRing(s.mac, s.name) }.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { vm.setActiveRing(s.mac, s.name) }.heightIn(min = 48.dp).padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(s.name, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                            Text(s.mac, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(s.mac, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text("${s.rssi} dBm", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${s.rssi} dBm", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -117,7 +125,7 @@ fun RingScreen(vm: RingViewModel, onScan: () -> Unit) {
     }
 
     Spacer(Modifier.height(12.dp))
-    OutlinedButton(onClick = onScan, enabled = !scanning, modifier = Modifier.fillMaxWidth()) {
+    OutlinedButton(onClick = onScan, enabled = !scanning, modifier = Modifier.fillMaxWidth().testTag("add_ring")) {
         Text(if (scanning) "Scanning…" else "+ Add a ring nearby")
     }
 
@@ -134,7 +142,7 @@ private fun DeveloperLinkCard(vm: RingViewModel) {
     SectionLabel("Developer: ring link")
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().selectableGroup()) {
                 val labels = mapOf(DebugTransports.BLE to "Bluetooth", "fake" to "Fake ring", "bridge" to "PC bridge")
                 DebugTransports.MODES.forEachIndexed { i, mode ->
                     if (i > 0) Spacer(Modifier.size(8.dp))
@@ -142,7 +150,7 @@ private fun DeveloperLinkCard(vm: RingViewModel) {
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text(vm.transportLabel(), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(vm.transportLabel(), fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

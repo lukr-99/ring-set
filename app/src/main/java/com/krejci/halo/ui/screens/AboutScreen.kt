@@ -64,7 +64,7 @@ fun AboutScreen(onBack: () -> Unit) {
         IconButton(onClick = onBack) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = scheme.onBackground)
         }
-        Text("About", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = scheme.onBackground)
+        Text("About", fontSize = MaterialTheme.typography.headlineMedium.fontSize, fontWeight = FontWeight.ExtraBold, color = scheme.onBackground)
     }
 
     Spacer(Modifier.height(8.dp))
@@ -156,13 +156,13 @@ private fun AboutHero() {
             }
             drawPath(path, Coral, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
         }
-        Text("Halo", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = scheme.onBackground)
-        Text("Your ring. Your data.", fontSize = 14.sp, color = scheme.primary, fontWeight = FontWeight.SemiBold)
+        Text("Halo", fontSize = MaterialTheme.typography.headlineLarge.fontSize, fontWeight = FontWeight.ExtraBold, color = scheme.onBackground)
+        Text("Your ring. Your data.", fontSize = MaterialTheme.typography.bodyMedium.fontSize, color = scheme.primary, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
         Text(
             "A private, offline companion for Colmi R0x smart rings. It talks to the ring over Bluetooth " +
                 "and keeps everything on your phone.",
-            fontSize = 13.sp, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center,
+            fontSize = MaterialTheme.typography.bodyMedium.fontSize, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 12.dp),
         )
     }
@@ -178,10 +178,10 @@ private fun AuthorCard() {
             .border(1.5.dp, Brush.linearGradient(listOf(scheme.primary, scheme.primary.copy(alpha = 0.2f), Coral.copy(alpha = 0.7f))), shape),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Made by ${AuthorLinks.NAME}", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = scheme.onSurface)
+            Text("Made by ${AuthorLinks.NAME}", fontSize = MaterialTheme.typography.titleLarge.fontSize, fontWeight = FontWeight.ExtraBold, color = scheme.onSurface)
             Text(
                 "Feedback is welcome: what works, what does not, what is missing.",
-                fontSize = 14.sp, color = scheme.onSurfaceVariant,
+                fontSize = MaterialTheme.typography.bodyMedium.fontSize, color = scheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(2.dp))
             LinkButton("Instagram", "@${AuthorLinks.INSTAGRAM_HANDLE}", AuthorLinks.INSTAGRAM_URL)
@@ -206,8 +206,8 @@ private fun LinkButton(title: String, detail: String, url: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
-            Text(detail, fontSize = 12.sp, color = scheme.onSurfaceVariant)
+            Text(title, fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+            Text(detail, fontSize = MaterialTheme.typography.bodySmall.fontSize, color = scheme.onSurfaceVariant)
         }
         Icon(Icons.AutoMirrored.Rounded.OpenInNew, "Opens in your browser", tint = scheme.primary, modifier = Modifier.size(18.dp))
     }
@@ -218,8 +218,8 @@ private fun FactsCard(rows: List<Pair<String, String>>) {
     PlainCard {
         rows.forEach { (k, v) ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(k, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(v, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
+                Text(k, fontSize = MaterialTheme.typography.bodyMedium.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(v, fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.End, modifier = Modifier.padding(start = 16.dp))
             }
         }
@@ -229,7 +229,7 @@ private fun FactsCard(rows: List<Pair<String, String>>) {
 @Composable
 private fun InfoCard(vararg paragraphs: String) {
     PlainCard {
-        paragraphs.forEach { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface) }
+        paragraphs.forEach { Text(it, fontSize = MaterialTheme.typography.bodyMedium.fontSize, color = MaterialTheme.colorScheme.onSurface) }
     }
 }
 
@@ -238,11 +238,11 @@ private fun CreditsCard(rows: List<Pair<String, String>>, footer: String) {
     PlainCard {
         rows.forEach { (name, what) ->
             Column {
-                Text(name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                Text(what, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(name, fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Text(what, fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Text(footer, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(footer, fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
