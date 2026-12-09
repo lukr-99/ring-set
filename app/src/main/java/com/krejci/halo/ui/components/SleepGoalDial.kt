@@ -1,5 +1,7 @@
 package com.krejci.halo.ui.components
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -73,7 +75,9 @@ fun SleepGoalDial(
 
     Box(modifier.size(d), contentAlignment = Alignment.Center) {
         Canvas(
-            Modifier.fillMaxSize().pointerInput(Unit) {
+            Modifier.fillMaxSize()
+                .semantics { contentDescription = "Sleep goal dial. Bedtime ${fmtMin(bedMin)}, wake ${fmtMin(wakeMin)}. Drag a handle to change." }
+                .pointerInput(Unit) {
                 val cx = size.width / 2f; val cy = size.height / 2f
                 fun minuteAt(pos: Offset): Int {
                     var deg = Math.toDegrees(atan2((pos.y - cy).toDouble(), (pos.x - cx).toDouble())).toFloat()

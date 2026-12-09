@@ -1,5 +1,8 @@
 package com.krejci.halo.ui.components
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.krejci.halo.ui.contentOn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -47,6 +50,15 @@ import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
+
+/** One sentence for screen readers: how many readings, the range and the latest value. */
+private fun chartSummary(points: List<Point>, unit: String): String {
+    if (points.isEmpty()) return "Chart with no readings"
+    val u = if (unit.isBlank()) "" else " $unit"
+    val lo = points.minOf { it.value }.roundToInt(); val hi = points.maxOf { it.value }.roundToInt()
+    val last = points.last().value.roundToInt()
+    return "Line chart, ${points.size} readings, from $lo$u to $hi$u, latest $last$u. Touch to read a point."
+}
 
 private fun DrawScope.series(
     points: List<Point>, a: Float, b: Float, color: Color, main: Boolean, axisArgb: Int,
@@ -225,6 +237,7 @@ fun MetricChart(
     Column {
         Canvas(
             Modifier.fillMaxWidth().height(200.dp)
+                .semantics { contentDescription = chartSummary(points, unit) }
                 .pointerInput(points) { detectTapGestures { pos -> marker = pos.x / size.width } }
                 .pointerInput(points) {
                     detectDragGestures(
@@ -235,7 +248,7 @@ fun MetricChart(
         ) { series(points, window.first, window.second, color, true, axisArgb, marker, unit, bubbleBgArgb) }
         Spacer(Modifier.height(8.dp))
         BoxWithConstraints(
-            Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(12.dp))
+            Modifier.fillMaxWidth().height(50.dp).clearAndSetSemantics { }.clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
         ) {
             val wpx = constraints.maxWidth.toFloat()

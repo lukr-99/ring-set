@@ -1,5 +1,7 @@
 package com.krejci.halo.ui.screens
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import com.krejci.halo.ui.status
 import android.widget.Toast
 import androidx.compose.foundation.clickable
@@ -111,13 +113,13 @@ fun ActivityScreen(vm: RingViewModel) {
             for (t in ActivityType.entries.drop(3)) ChoiceChip(t.label, t == type, Modifier.weight(1f)) { type = t }
         }
         Spacer(Modifier.height(16.dp))
-        Button(onClick = { vm.startWorkout(type) }, modifier = Modifier.fillMaxWidth()) { Text("Start ${type.label}") }
+        Button(onClick = { vm.startWorkout(type) }, modifier = Modifier.fillMaxWidth().testTag("start_workout")) { Text("Start ${type.label}") }
         Spacer(Modifier.height(10.dp))
         OutlinedButton(onClick = { showMark = true }, modifier = Modifier.fillMaxWidth()) { Text("Mark activity (no live HR)") }
     } else {
         Button(
             onClick = { vm.stopWorkout() },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().testTag("stop_workout"),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.status.danger, contentColor = MaterialTheme.status.onDanger),
         ) { Text("Stop & save") }
     }
@@ -132,7 +134,7 @@ fun ActivityScreen(vm: RingViewModel) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 for (w in history.take(8)) {
-                    Row(Modifier.fillMaxWidth().clickable { detail = w }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { detail = w }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(w.type, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                             Text(fmtDate(w.startEpoch), fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)

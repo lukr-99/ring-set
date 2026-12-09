@@ -2,7 +2,10 @@ package com.krejci.halo.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,7 +39,8 @@ fun ChoiceChip(label: String, selected: Boolean, modifier: Modifier = Modifier, 
         modifier.clip(RoundedCornerShape(12.dp))
             .background(if (selected) c.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant)
             .border(1.dp, if (selected) c else Color.Transparent, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick).padding(vertical = 11.dp),
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -55,14 +59,15 @@ fun ChoiceChip(label: String, selected: Boolean, modifier: Modifier = Modifier, 
 fun SegmentedTabs(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant).padding(3.dp),
+            .background(MaterialTheme.colorScheme.surfaceVariant).padding(3.dp).selectableGroup(),
     ) {
         options.forEachIndexed { i, label ->
             val on = i == selected
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
                     .background(if (on) MaterialTheme.colorScheme.surface else Color.Transparent)
-                    .clickable { onSelect(i) }.padding(vertical = 7.dp),
+                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) })
+                    .heightIn(min = 48.dp).padding(vertical = 7.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

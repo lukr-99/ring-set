@@ -1,5 +1,9 @@
 package com.krejci.halo.ui.screens
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
 import com.krejci.halo.ui.status
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -66,7 +70,7 @@ fun RingScreen(vm: RingViewModel, onScan: () -> Unit) {
                 Text("Colmi R04", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodyMedium.fontSize)
                 if (conn != Conn.CONNECTED) {
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = { vm.readBattery() }) { Text("Connect") }
+                    OutlinedButton(onClick = { vm.readBattery() }, modifier = Modifier.testTag("ring_connect")) { Text("Connect") }
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -85,7 +89,7 @@ fun RingScreen(vm: RingViewModel, onScan: () -> Unit) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             for (r in rings) {
                 val active = r.mac == vm.activeMac()
-                Row(Modifier.fillMaxWidth().clickable { vm.setActiveRing(r.mac, r.name) }.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().selectable(selected = active, role = Role.RadioButton) { vm.setActiveRing(r.mac, r.name) }.heightIn(min = 48.dp).padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(r.name, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                         Text(r.mac, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -105,7 +109,7 @@ fun RingScreen(vm: RingViewModel, onScan: () -> Unit) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 for (s in scanResults) {
-                    Row(Modifier.fillMaxWidth().clickable { vm.setActiveRing(s.mac, s.name) }.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { vm.setActiveRing(s.mac, s.name) }.heightIn(min = 48.dp).padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(s.name, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                             Text(s.mac, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -118,7 +122,7 @@ fun RingScreen(vm: RingViewModel, onScan: () -> Unit) {
     }
 
     Spacer(Modifier.height(12.dp))
-    OutlinedButton(onClick = onScan, enabled = !scanning, modifier = Modifier.fillMaxWidth()) {
+    OutlinedButton(onClick = onScan, enabled = !scanning, modifier = Modifier.fillMaxWidth().testTag("add_ring")) {
         Text(if (scanning) "Scanning…" else "+ Add a ring nearby")
     }
 

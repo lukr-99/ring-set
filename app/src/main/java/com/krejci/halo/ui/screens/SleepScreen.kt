@@ -1,5 +1,11 @@
 package com.krejci.halo.ui.screens
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -210,14 +216,16 @@ private data class DaySlot(val dayMidnight: Long, val night: NightSleep?)
 @Composable
 private fun WeekStrip(week: List<DaySlot>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val maxMin = (week.mapNotNull { it.night?.asleepMin }.maxOrNull() ?: 1).coerceAtLeast(1)
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    Row(modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         week.forEachIndexed { i, s ->
             val n = s.night
             val on = i == selected
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
                     .background(if (on) SleepColor.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable { onSelect(i) }.padding(vertical = 9.dp, horizontal = 1.dp),
+                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) })
+                    .semantics { contentDescription = "${fmtDowMid(s.dayMidnight)}, " + (if (n != null) "${fmtHShort(n.asleepMin)} asleep" else "no sleep recorded") }
+                    .heightIn(min = 48.dp).padding(vertical = 9.dp, horizontal = 1.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(fmtDowMid(s.dayMidnight), fontSize = MaterialTheme.typography.labelSmall.fontSize, fontWeight = FontWeight.SemiBold,

@@ -1,5 +1,9 @@
 package com.krejci.halo.ui.screens
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
 import com.krejci.halo.ui.status
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -88,7 +92,7 @@ fun ControlScreen(vm: RingViewModel) {
                 label = { Text("Custom (1–255 min)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
-            Button(onClick = { if (customOk) { vm.setInterval(customMin!!); custom = "" } }, enabled = customOk) {
+            Button(modifier = Modifier.testTag("interval_set"), onClick = { if (customOk) { vm.setInterval(customMin!!); custom = "" } }, enabled = customOk) {
                 Text("Set")
             }
         }
@@ -113,11 +117,11 @@ fun ControlScreen(vm: RingViewModel) {
                     Text("Reconnect after setting", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                     Text("Makes a new interval stick", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(checked = vm.autoReconnect, onCheckedChange = { vm.updateAuto(it) })
+                Switch(checked = vm.autoReconnect, onCheckedChange = { vm.updateAuto(it) }, modifier = Modifier.testTag("switch_auto_reconnect"))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { vm.readInterval() }, modifier = Modifier.weight(1f)) { Text("Check ring") }
-                Button(onClick = { vm.reconnect() }, modifier = Modifier.weight(1f)) { Text("Reconnect") }
+                OutlinedButton(onClick = { vm.readInterval() }, modifier = Modifier.weight(1f).testTag("check_ring")) { Text("Check ring") }
+                Button(onClick = { vm.reconnect() }, modifier = Modifier.weight(1f).testTag("reconnect")) { Text("Reconnect") }
             }
         }
     }
@@ -131,7 +135,7 @@ fun ControlScreen(vm: RingViewModel) {
                     Text("Heart-rate alerts", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                     Text("Notify on a spike or prolonged high HR with no activity logged", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(checked = vm.hrAlertsEnabled, onCheckedChange = { vm.setHrAlerts(it) })
+                Switch(checked = vm.hrAlertsEnabled, onCheckedChange = { vm.setHrAlerts(it) }, modifier = Modifier.testTag("switch_hr_alerts"))
             }
             if (vm.hrAlertsEnabled) {
                 var thr by remember { mutableStateOf(vm.hrSpike.toString()) }
@@ -223,8 +227,13 @@ private fun StatusStrip(vm: RingViewModel) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(9.dp).clip(CircleShape).background(dot))
             Spacer(Modifier.width(11.dp))
-            Text(status, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.bodyMedium.fontSize,
-                fontWeight = FontWeight.Medium, maxLines = 2)
+            Column(Modifier.weight(1f)) {
+                // The dot alone says nothing to color-blind users, so the state is also written out.
+                Text(when (conn) { Conn.CONNECTED -> "Connected"; Conn.CONNECTING -> "Connecting"; Conn.DISCONNECTED -> "Not connected" },
+                    color = dot, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text(status, color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.bodyMedium.fontSize,
+                    fontWeight = FontWeight.Medium, maxLines = 2)
+            }
             battery?.let {
                 Spacer(Modifier.width(10.dp))
                 Text((if (it.charging) "⚡ " else "") + "${it.level}%", fontSize = MaterialTheme.typography.bodyMedium.fontSize,
@@ -313,7 +322,7 @@ private fun BackgroundLoggingSection(vm: RingViewModel) {
                         "(uses more battery). Bypasses the ring's unreliable HR log.",
                         fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(checked = logging, onCheckedChange = { vm.setPassiveHr(it) })
+                Switch(checked = logging, onCheckedChange = { vm.setPassiveHr(it) }, modifier = Modifier.testTag("switch_continuous_hr"))
             }
 
             // Live service/notification status.
@@ -374,7 +383,8 @@ private fun Preset(min: Int, selected: Boolean, modifier: Modifier, onClick: () 
     val border = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
     Column(
         modifier.clip(RoundedCornerShape(16.dp)).background(bg).border(1.dp, border, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick).padding(vertical = 15.dp),
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 48.dp).padding(vertical = 15.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("$min min", fontWeight = FontWeight.Bold, fontSize = MaterialTheme.typography.bodyLarge.fontSize,

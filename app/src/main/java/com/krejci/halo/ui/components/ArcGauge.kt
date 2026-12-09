@@ -1,5 +1,7 @@
 package com.krejci.halo.ui.components
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.krejci.halo.ui.status
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -50,7 +52,12 @@ fun ArcGauge(
     val startDeg = 135f
     val sweepDeg = 270f
 
-    Box(modifier.size(diameter.dp), contentAlignment = Alignment.Center) {
+    Box(
+        modifier.size(diameter.dp).semantics(mergeDescendants = true) {
+            contentDescription = "Gauge: $centerValue, $centerLabel"
+        },
+        contentAlignment = Alignment.Center,
+    ) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = size.minDimension * 0.10f
             val pad = stroke / 2f + size.minDimension * 0.10f

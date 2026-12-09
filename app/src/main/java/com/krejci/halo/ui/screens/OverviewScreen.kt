@@ -1,5 +1,13 @@
 package com.krejci.halo.ui.screens
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.Icons
 import com.krejci.halo.ui.status
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -89,7 +97,9 @@ fun OverviewScreen(vm: RingViewModel) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(22.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             Column(
-                Modifier.clip(RoundedCornerShape(16.dp)).clickable { showBreakdown = true }.padding(horizontal = 8.dp, vertical = 4.dp),
+                Modifier.clip(RoundedCornerShape(16.dp))
+                    .clickable(role = Role.Button, onClickLabel = "Show the wellness breakdown") { showBreakdown = true }
+                    .testTag("wellness_breakdown").padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 ArcGauge(score.score / 100f, MaterialTheme.colorScheme.primary, score.score.toString(), score.label)
@@ -165,10 +175,19 @@ private fun InsightCard(ins: Insight) {
         Severity.INFO -> MaterialTheme.colorScheme.primary
         Severity.WARN -> MaterialTheme.status.danger
     }
+    val icon = when (ins.severity) {
+        Severity.GOOD -> Icons.Rounded.CheckCircle
+        Severity.INFO -> Icons.Rounded.Info
+        Severity.WARN -> Icons.Rounded.Warning
+    }
+    val severityWord = when (ins.severity) { Severity.GOOD -> "Good"; Severity.INFO -> "Note"; Severity.WARN -> "Needs attention" }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(16.dp)) {
         Row(Modifier.fillMaxWidth().padding(14.dp)) {
             Box(Modifier.width(4.dp).height(38.dp).clip(RoundedCornerShape(2.dp)).background(c))
             Spacer(Modifier.width(12.dp))
+            // An icon says the severity too, so it is not carried by color alone.
+            Icon(icon, severityWord, tint = c, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(ins.title, Modifier.weight(1f), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)

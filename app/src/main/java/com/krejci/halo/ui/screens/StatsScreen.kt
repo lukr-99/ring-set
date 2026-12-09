@@ -1,5 +1,10 @@
 package com.krejci.halo.ui.screens
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
 import com.krejci.halo.ui.contentOn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -135,7 +140,7 @@ fun StatsScreen(vm: RingViewModel) {
 
 @Composable
 private fun MetricChips(selected: MetricType, onSelect: (MetricType) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (m in MetricType.entries) {
             val on = m == selected
             val c = metricColor(m)
@@ -143,7 +148,9 @@ private fun MetricChips(selected: MetricType, onSelect: (MetricType) -> Unit) {
                 Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                     .background(if (on) c.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant)
                     .border(1.dp, if (on) c else Color.Transparent, RoundedCornerShape(12.dp))
-                    .clickable { onSelect(m) }.padding(vertical = 10.dp),
+                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(m) })
+                    .testTag("metric_${m.short.lowercase()}")
+                    .heightIn(min = 48.dp).padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(m.short, color = if (on) c else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -230,6 +237,7 @@ private fun LiveActionButton(
     val pad = PaddingValues(horizontal = 18.dp, vertical = 6.dp)
     if (isHr) {
         Button(
+            modifier = Modifier.testTag("measure"),
             onClick = onToggleHr,
             enabled = measuring || !workoutActive,
             contentPadding = pad,
@@ -240,6 +248,7 @@ private fun LiveActionButton(
         ) { Text(if (measuring) "Stop" else "Measure", fontWeight = FontWeight.SemiBold) }
     } else {
         Button(
+            modifier = Modifier.testTag("measure"),
             onClick = onSync,
             enabled = !syncing,
             contentPadding = pad,

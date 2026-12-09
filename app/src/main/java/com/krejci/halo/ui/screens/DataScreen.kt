@@ -1,5 +1,8 @@
 package com.krejci.halo.ui.screens
 
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.platform.testTag
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -71,10 +74,14 @@ fun DataScreen(vm: RingViewModel, onExportShare: () -> Unit) {
     }
     Spacer(Modifier.height(14.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Button(onClick = { vm.sync() }, enabled = !syncing, modifier = Modifier.weight(1f)) {
+        Button(onClick = { vm.sync() }, enabled = !syncing, modifier = Modifier.weight(1f).testTag("sync_now")) {
+            if (syncing) {
+                CircularProgressIndicator(Modifier.size(18.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+            }
             Text(if (syncing) "Syncing…" else "Sync now")
         }
-        OutlinedButton(onClick = onExportShare, modifier = Modifier.weight(1f)) { Text("Export & share") }
+        OutlinedButton(onClick = onExportShare, modifier = Modifier.weight(1f).testTag("export_share")) { Text("Export & share") }
     }
     Spacer(Modifier.height(10.dp))
     Text(
@@ -93,7 +100,7 @@ fun DataScreen(vm: RingViewModel, onExportShare: () -> Unit) {
                     Text("Auto-sync", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                     Text("Pulls new data about every ${vm.lastInterval} min while the app is open", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(checked = vm.autoSyncEnabled, onCheckedChange = { vm.setAutoSync(it) })
+                Switch(checked = vm.autoSyncEnabled, onCheckedChange = { vm.setAutoSync(it) }, modifier = Modifier.testTag("switch_auto_sync"))
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -144,11 +151,11 @@ private fun BackupCard(vm: RingViewModel) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     onClick = { saveLauncher.launch("halo-backup-${fmtStamp()}.json") },
-                    enabled = !busy, modifier = Modifier.weight(1f),
+                    enabled = !busy, modifier = Modifier.weight(1f).testTag("backup"),
                 ) { Text("Back up") }
                 OutlinedButton(
                     onClick = { openLauncher.launch(arrayOf("application/json", "*/*")) },
-                    enabled = !busy, modifier = Modifier.weight(1f),
+                    enabled = !busy, modifier = Modifier.weight(1f).testTag("restore"),
                 ) { Text("Restore") }
             }
             if (status.isNotBlank()) {

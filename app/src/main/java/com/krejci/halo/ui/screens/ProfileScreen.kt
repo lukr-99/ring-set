@@ -1,5 +1,10 @@
 package com.krejci.halo.ui.screens
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import com.krejci.halo.ui.contentOn
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -263,16 +268,20 @@ private fun UpdatesCard() {
 @Composable
 private fun AccentSwatch(accent: Accent, selected: Boolean, onClick: () -> Unit) {
     val ringColor = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent
+    // 48dp touch target around the 40dp swatch.
     Box(
-        Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(accent.swatch)
-            .border(2.5.dp, ringColor, CircleShape)
-            .clickable { onClick() },
+        Modifier.size(48.dp).clip(CircleShape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = "${accent.label} accent" }
+            .testTag("accent_${accent.name.lowercase()}"),
         contentAlignment = Alignment.Center,
     ) {
-        if (selected) Icon(Icons.Rounded.Check, accent.label, tint = contentOn(accent.swatch), modifier = Modifier.size(20.dp))
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(accent.swatch).border(2.5.dp, ringColor, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) Icon(Icons.Rounded.Check, contentDescription = null, tint = contentOn(accent.swatch), modifier = Modifier.size(20.dp))
+        }
     }
 }
 
