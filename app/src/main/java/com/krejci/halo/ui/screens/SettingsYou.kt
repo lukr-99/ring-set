@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -44,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,8 +69,6 @@ import com.krejci.halo.ui.Accent
 import com.krejci.halo.ui.RingViewModel
 import com.krejci.halo.ui.ThemeMode
 import com.krejci.halo.ui.components.ChoiceChip
-import com.krejci.halo.ui.components.ScreenHeader
-import com.krejci.halo.ui.components.SectionLabel
 import com.krejci.halo.ui.metricColor
 import com.krejci.halo.update.AppRelease
 import com.krejci.halo.update.AppUpdater
@@ -76,8 +76,9 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 import kotlin.math.roundToInt
 
+/** Profile fields, resting heart rate and goals. Every change saves itself after a short pause. */
 @Composable
-fun ProfileScreen(vm: RingViewModel, onOpenAbout: () -> Unit) {
+fun YouSection(vm: RingViewModel) {
     val profile by vm.profile.collectAsStateWithLifecycle()
     var name by remember { mutableStateOf(profile.name) }
     var birth by remember { mutableStateOf(profile.birthYear.takeIf { it > 0 }?.toString() ?: "") }
@@ -92,7 +93,7 @@ fun ProfileScreen(vm: RingViewModel, onOpenAbout: () -> Unit) {
     // what this screen wrote last, so a change made elsewhere (a restore, the sleep goal dial) is
     // told apart and loaded into the fields.
     var lastSaved by remember { mutableStateOf(profile) }
-    var savedTick by remember { mutableStateOf(0) }
+    var savedTick by remember { mutableIntStateOf(0) }
     var showSaved by remember { mutableStateOf(false) }
 
     /** The profile the fields describe, or null while a goal field is half-typed. */
@@ -136,16 +137,11 @@ fun ProfileScreen(vm: RingViewModel, onOpenAbout: () -> Unit) {
 
     val hr by vm.samples(MetricType.HR).collectAsStateWithLifecycle(emptyList())
     val calcRhr = remember(hr) { StatsEngine.restingHr(hr.map { it.value }) }
+    val age = birth.toIntOrNull()?.let { if (it in 1900..2100) Calendar.getInstance().get(Calendar.YEAR) - it else null }
     var showMeasure by remember { mutableStateOf(false) }
 
-    val age = birth.toIntOrNull()?.let { if (it in 1900..2100) Calendar.getInstance().get(Calendar.YEAR) - it else null }
-
-    ScreenHeader("You", if (age != null) "Age $age" else "Your profile",
-        "These values personalise your insights — age adjusts the HRV bands, resting HR and your " +
-            "goals set the targets on the Overview tab. Stored only on your phone.")
-
-    // Fixed height, so the "Saved" tick appearing does not move the cards below it.
-    Row(Modifier.fillMaxWidth().height(28.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+    // Fixed height, so the "Saved" tick appearing does not move the rows below it.
+    Row(Modifier.fillMaxWidth().height(24.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
         if (showSaved) Row(
             Modifier.testTag("profile_saved").semantics { liveRegion = LiveRegionMode.Polite },
             verticalAlignment = Alignment.CenterVertically,
@@ -155,84 +151,70 @@ fun ProfileScreen(vm: RingViewModel, onOpenAbout: () -> Unit) {
             Text("Saved", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.status.success)
         }
     }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(name, { name = it.take(30) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Name") })
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                NumField("Birth year", birth, Modifier.weight(1f)) { birth = it.take(4) }
-                NumField("Height (cm)", height, Modifier.weight(1f)) { height = it.take(3) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                NumField("Weight (kg)", weight, Modifier.weight(1f)) { weight = it.take(3) }
-                NumField("Resting HR", rhr, Modifier.weight(1f)) { rhr = it.take(3) }
-            }
-            Text("Sex", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (s in Sex.entries) ChoiceChip(s.label, s == sex, Modifier.weight(1f)) { sex = s }
-            }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(name, { name = it.take(30) }, Modifier.fillMaxWidth().testTag("profile_name"), singleLine = true,
+            label = { Text("Name") }, supportingText = { Text("Shown on Home") })
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            NumField("Birth year", birth, Modifier.weight(1f), if (age != null) "Age $age" else null) { birth = it.take(4) }
+            NumField("Height (cm)", height, Modifier.weight(1f)) { height = it.take(3) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            NumField("Weight (kg)", weight, Modifier.weight(1f)) { weight = it.take(3) }
+            NumField("Resting HR", rhr, Modifier.weight(1f)) { rhr = it.take(3) }
+        }
+        Text("Sex", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (s in Sex.entries) ChoiceChip(s.label, s == sex, Modifier.weight(1f)) { sex = s }
         }
     }
 
-    SectionLabel("Resting heart rate")
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Type it above, pull it from your synced data, or measure it now while you sit still.",
-                fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { calcRhr?.let { rhr = it.toString() } }, enabled = calcRhr != null, modifier = Modifier.weight(1f)) {
-                    Text(if (calcRhr != null) "Use calc ($calcRhr)" else "No data yet")
-                }
-                Button(onClick = { showMeasure = true }, modifier = Modifier.weight(1f)) { Text("Measure now") }
-            }
+    SubHeading("Resting heart rate")
+    Text("Type it above, pull it from your synced data, or measure it now while you sit still.",
+        fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(10.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedButton(onClick = { calcRhr?.let { rhr = it.toString() } }, enabled = calcRhr != null, modifier = Modifier.weight(1f)) {
+            Text(if (calcRhr != null) "Use calc ($calcRhr)" else "No data yet")
         }
+        Button(onClick = { showMeasure = true }, modifier = Modifier.weight(1f).testTag("measure_rhr")) { Text("Measure now") }
     }
 
-    SectionLabel("Goals")
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
-        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            NumField("Daily steps", goalSteps, Modifier.weight(1f)) { goalSteps = it.take(6) }
-            NumField("Sleep (h)", goalSleep, Modifier.weight(1f)) { goalSleep = it.take(2) }
-        }
+    SubHeading("Goals")
+    Row(Modifier.padding(top = 6.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        NumField("Daily steps", goalSteps, Modifier.weight(1f), "Fills the steps ring on Home") { goalSteps = it.take(6) }
+        NumField("Sleep (h)", goalSleep, Modifier.weight(1f), "Hours a night") { goalSleep = it.take(2) }
     }
-
-    Spacer(Modifier.height(6.dp))
-
-    SectionLabel("Appearance")
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Theme", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (m in ThemeMode.entries) ChoiceChip(m.label, m == vm.themeMode, Modifier.weight(1f)) { vm.updateThemeMode(m) }
-            }
-            Text("Accent", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                for (a in Accent.entries) AccentSwatch(a, a == vm.accent) { vm.updateAccent(a) }
-            }
-        }
-    }
-    Spacer(Modifier.height(6.dp))
-
-    SectionLabel("Updates")
-    UpdatesCard()
-    Spacer(Modifier.height(6.dp))
-
-    SectionLabel("About")
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenAbout),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text("About Halo", fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-            Text("Who made it, send feedback, what it keeps, credits", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-    Spacer(Modifier.height(6.dp))
 
     if (showMeasure) MeasureRestingDialog(vm, onDismiss = { showMeasure = false }) { rhr = it.toString(); showMeasure = false }
 }
 
+/** Theme and accent. */
 @Composable
-private fun UpdatesCard() {
+fun AppearanceSection(vm: RingViewModel) {
+    SettingRow("Theme", "System follows the phone")
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (m in ThemeMode.entries) ChoiceChip(m.label, m == vm.themeMode, Modifier.weight(1f)) { vm.updateThemeMode(m) }
+    }
+    SettingRow("Accent", "Colors buttons and charts")
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (a in Accent.entries) AccentSwatch(a, a == vm.accent) { vm.updateAccent(a) }
+    }
+}
+
+/** The row that opens the About page. */
+@Composable
+fun AboutLink(onOpenAbout: () -> Unit) {
+    SettingRow(
+        "About Halo", "Who made it, send feedback, what it keeps, credits",
+        Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onOpenAbout).testTag("open_about"),
+    ) {
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** App version and the update check. */
+@Composable
+fun UpdatesSection() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val updater = remember { AppUpdater(context, owner = "lukr-99", repo = "ring-set") }
@@ -241,32 +223,30 @@ private fun UpdatesCard() {
     var busy by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<AppRelease?>(null) }
 
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Halo v${updater.currentVersion}", fontSize = MaterialTheme.typography.bodyMedium.fontSize, color = MaterialTheme.colorScheme.onSurface)
-            if (status.isNotBlank()) {
-                Text(status, fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(
-                    onClick = {
-                        busy = true
-                        status = "Checking for updates…"
-                        scope.launch {
-                            val release = runCatching { updater.check() }.getOrNull()
-                            busy = false
-                            when {
-                                release != null -> { pending = release; status = "Update available: v${release.versionName}" }
-                                else -> status = "You're on the latest version."
-                            }
-                        }
-                    },
-                    enabled = !busy,
-                    modifier = Modifier.weight(1f),
-                ) { Text("Check for updates") }
-                if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-            }
+    SettingRow("Version", null) {
+        Text("Halo v${updater.currentVersion}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    SettingRow("Check for updates", status.ifBlank { "Looks for a newer release on GitHub" }) {
+        if (busy) {
+            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(10.dp))
         }
+        OutlinedButton(
+            onClick = {
+                busy = true
+                status = "Checking for updates…"
+                scope.launch {
+                    val release = runCatching { updater.check() }.getOrNull()
+                    busy = false
+                    when {
+                        release != null -> { pending = release; status = "Update available: v${release.versionName}" }
+                        else -> status = "You're on the latest version."
+                    }
+                }
+            },
+            enabled = !busy,
+            modifier = Modifier.testTag("check_updates"),
+        ) { Text("Check") }
     }
 
     val release = pending
@@ -328,13 +308,14 @@ private fun AccentSwatch(accent: Accent, selected: Boolean, onClick: () -> Unit)
 }
 
 @Composable
-private fun NumField(label: String, value: String, modifier: Modifier, onChange: (String) -> Unit) {
+private fun NumField(label: String, value: String, modifier: Modifier, hint: String? = null, onChange: (String) -> Unit) {
     OutlinedTextField(
         value = value,
         onValueChange = { onChange(it.filter { c -> c.isDigit() || c == '.' }) },
         modifier = modifier,
         singleLine = true,
         label = { Text(label) },
+        supportingText = hint?.let { h -> { Text(h) } },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
     )
 }
@@ -345,7 +326,7 @@ private fun MeasureRestingDialog(vm: RingViewModel, onDismiss: () -> Unit, onRes
     val live by vm.liveHr.collectAsStateWithLifecycle()
     val status by vm.liveStatus.collectAsStateWithLifecycle()
     val readings = remember { mutableStateListOf<Int>() }
-    var secondsLeft by remember { mutableStateOf(measureSeconds) }
+    var secondsLeft by remember { mutableIntStateOf(measureSeconds) }
     var done by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<Int?>(null) }
 

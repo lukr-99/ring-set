@@ -107,7 +107,7 @@ fun SleepScreen(vm: RingViewModel) {
 
     if (nights.isEmpty()) {
         Spacer(Modifier.height(24.dp))
-        EmptyHint("No sleep yet", "Wear the ring overnight, then sync it on the Data tab in the morning.", icon = Icons.Rounded.Bedtime)
+        EmptyHint("No sleep yet", "Wear the ring overnight, then tap Sync now on Home in the morning.", icon = Icons.Rounded.Bedtime)
         return
     }
 

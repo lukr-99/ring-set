@@ -1,10 +1,8 @@
 package com.krejci.halo.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -21,31 +19,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Adjust
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.FitnessCenter
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.ShowChart
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,24 +54,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.krejci.halo.ui.screens.AboutScreen
 import com.krejci.halo.ui.screens.ActivityScreen
-import com.krejci.halo.ui.screens.ControlScreen
-import com.krejci.halo.ui.screens.DataScreen
 import com.krejci.halo.ui.screens.OverviewScreen
-import com.krejci.halo.ui.screens.ProfileScreen
-import com.krejci.halo.ui.screens.RingScreen
+import com.krejci.halo.ui.screens.SettingsScreen
 import com.krejci.halo.ui.screens.SleepScreen
 import com.krejci.halo.ui.screens.StatsScreen
 
 /** The app's top-level tabs. */
 enum class Screen(val label: String, val icon: ImageVector) {
-    OVERVIEW("Home", Icons.Rounded.Dashboard),
+    HOME("Home", Icons.Rounded.Dashboard),
     STATS("Stats", Icons.Rounded.ShowChart),
-    ACTIVITY("Activity", Icons.Rounded.FitnessCenter),
     SLEEP("Sleep", Icons.Rounded.Bedtime),
-    DATA("Data", Icons.Rounded.Sync),
-    RING("Ring", Icons.Rounded.Adjust),
-    CONTROL("Control", Icons.Rounded.Tune),
-    PROFILE("You", Icons.Rounded.Person),
+    ACTIVITY("Activity", Icons.Rounded.FitnessCenter),
+    /** Everything you can change: profile, appearance, ring, logging, sync, alerts, camera, data. */
+    SETTINGS("Settings", Icons.Rounded.Settings),
     ;
 
     /** Lower-case name used in test tags: `nav_home`, `screen_home`. */
@@ -90,12 +76,12 @@ enum class Screen(val label: String, val icon: ImageVector) {
 /** From this width up (landscape phones, tablets) the tabs sit in a side rail. */
 private const val RAIL_MIN_WIDTH_DP = 600
 /** Content never gets wider than this, so lines stay readable on big screens. */
-private val CONTENT_MAX_WIDTH = 760.dp
+internal val CONTENT_MAX_WIDTH = 760.dp
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun App(vm: RingViewModel, onExportShare: () -> Unit, onScan: () -> Unit) {
-    var screen by rememberSaveable { mutableStateOf(Screen.OVERVIEW) }
+    var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var showAbout by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = showAbout) { showAbout = false }
     val wide = LocalConfiguration.current.screenWidthDp >= RAIL_MIN_WIDTH_DP
@@ -130,6 +116,13 @@ private fun ScreenHost(
     screen: Screen, showAbout: Boolean, vm: RingViewModel, onExportShare: () -> Unit, onScan: () -> Unit,
     onOpenAbout: () -> Unit, onCloseAbout: () -> Unit, modifier: Modifier,
 ) {
+    // Held here, not in SettingsScreen, so the page keeps its place while About is open.
+    val settingsScroll = rememberSaveable(screen, saver = ScrollState.Saver) { ScrollState(0) }
+    if (screen == Screen.SETTINGS && !showAbout) {
+        // Settings scrolls on its own, under a jump row that stays put.
+        Box(modifier) { SettingsScreen(vm, settingsScroll, onExportShare, onScan, onOpenAbout) }
+        return
+    }
     val scroll = rememberSaveable(screen, showAbout, saver = ScrollState.Saver) { ScrollState(0) }
     Box(modifier, contentAlignment = Alignment.TopCenter) {
         Column(
@@ -138,23 +131,17 @@ private fun ScreenHost(
                 .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 16.dp),
         ) {
             if (showAbout) AboutScreen(onCloseAbout) else when (screen) {
-                Screen.OVERVIEW -> OverviewScreen(vm)
+                Screen.HOME -> OverviewScreen(vm)
                 Screen.STATS -> StatsScreen(vm)
-                Screen.ACTIVITY -> ActivityScreen(vm)
                 Screen.SLEEP -> SleepScreen(vm)
-                Screen.DATA -> DataScreen(vm, onExportShare)
-                Screen.RING -> RingScreen(vm, onScan)
-                Screen.CONTROL -> ControlScreen(vm)
-                Screen.PROFILE -> ProfileScreen(vm, onOpenAbout)
+                Screen.ACTIVITY -> ActivityScreen(vm)
+                Screen.SETTINGS -> Unit // handled above
             }
         }
     }
 }
 
-/**
- * Bottom bar for phones in portrait. Eight tabs do not fit at a 48dp touch size and a readable label
- * size, so the bar scrolls sideways and brings the selected tab into view.
- */
+/** Bottom bar for phones in portrait: five tabs that share the width. */
 @Composable
 private fun BottomNav(current: Screen, onSelect: (Screen) -> Unit) {
     Surface(
@@ -165,10 +152,10 @@ private fun BottomNav(current: Screen, onSelect: (Screen) -> Unit) {
         shadowElevation = 12.dp,
     ) {
         Row(
-            Modifier.selectableGroup().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 6.dp),
+            Modifier.selectableGroup().padding(horizontal = 4.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            for (s in Screen.entries) NavItem(s, s == current) { onSelect(s) }
+            for (s in Screen.entries) NavItem(s, s == current, Modifier.weight(1f)) { onSelect(s) }
         }
     }
 }
@@ -191,15 +178,11 @@ private fun SideRail(current: Screen, onSelect: (Screen) -> Unit) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NavItem(s: Screen, on: Boolean, onClick: () -> Unit) {
+private fun NavItem(s: Screen, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    val bring = remember { BringIntoViewRequester() }
-    LaunchedEffect(on) { if (on) bring.bringIntoView() }
     Column(
-        Modifier.bringIntoViewRequester(bring)
-            .defaultMinSize(minWidth = 68.dp, minHeight = 56.dp)
+        modifier.defaultMinSize(minWidth = 64.dp, minHeight = 56.dp)
             .clip(RoundedCornerShape(18.dp))
             .selectable(selected = on, role = Role.Tab, onClick = onClick)
             .testTag("nav_${s.tag}")

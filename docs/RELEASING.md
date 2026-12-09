@@ -57,9 +57,9 @@ an update that upgrades an installed copy in place. Keep **at least two** indepe
 Because the first release build is signed with a new key, installing it requires an uninstall, which
 wipes the on-device Room database. Halo now has a **full backup/restore** for exactly this:
 
-- **Data tab → Backup & restore → Back up** writes a single JSON file (heart rate, steps, sleep,
+- **Settings → Your data → Back up** writes a single JSON file (heart rate, steps, sleep,
   workouts, known rings, and your profile) via the system file picker — save it to Downloads/Drive.
-- After reinstalling, **Data tab → Backup & restore → Restore** loads it back (replaces current
+- After reinstalling, **Settings → Your data → Restore from backup** loads it back (replaces current
   data). This is the only lossless path across an uninstall.
 
 (`pull-data.ps1` only pulls shareable CSV copies and cannot be re-imported — use Backup for restores.)

@@ -32,7 +32,7 @@ Release builds always use real BLE. None of this code ships in them.
 
 ## Pick the link in the app
 
-**Ring tab:** debug builds show a "Developer: ring link" card with Bluetooth, Fake ring and PC
+**Settings → Developer:** debug builds show a "Ring link" choice with Bluetooth, Fake ring and PC
 bridge. The choice is saved.
 
 **Launch extras** (adb and Maestro). `-S` stops the app first, so the new link is used:

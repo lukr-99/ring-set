@@ -79,7 +79,7 @@ object Interpretation {
         }
 
         if (out.isEmpty())
-            out += Insight("Not enough data yet", "Sync the ring on the Data tab (and fill in your profile) to get personalised insights.", Severity.INFO)
+            out += Insight("Not enough data yet", "Tap Sync now on Home (and fill in your profile in Settings) to get personalised insights.", Severity.INFO)
 
         return out
     }

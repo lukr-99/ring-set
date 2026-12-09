@@ -209,7 +209,7 @@ fun MetricChart(
 ) {
     if (points.isEmpty()) {
         Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.Center) {
-            EmptyHint("No readings yet", "Sync the ring on the Data tab, or tap Measure above.")
+            EmptyHint("No readings yet", "Tap Sync now on Home, or tap Measure above.")
         }
         return
     }

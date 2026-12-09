@@ -22,7 +22,7 @@ Instructions for an automated agent (or a human) to export the data that the
 1. Phone connected over USB with **USB debugging** authorized (`adb devices` shows `device`).
 2. The app installed as a **debug** build (it is, from this repo) — this is what lets
    `adb run-as` read the app's private files without root.
-3. In the app, open the **Data** tab and tap **"Sync now"** first so the CSVs are up to date.
+3. In the app, tap **"Sync now"** on the Home ring card first so the CSVs are up to date.
 
 ## Pull it (recommended)
 ```powershell
@@ -38,7 +38,7 @@ adb exec-out run-as com.krejci.halo cat files/ring_hr.csv > ring_hr.csv
 (`run-as` reads relative to the app's data dir, so the path is `files/ring_hr.csv`.)
 
 ## Alternative: in-app Share
-Tap **Export & share** on the Data tab to send every `ring_*.csv` via the Android share
+Tap **Export & share** in Settings → Your data to send every `ring_*.csv` via the Android share
 sheet (Drive, email, Files, etc.) — useful when the phone isn't tethered to this PC.
 
 ## Notes / gotchas

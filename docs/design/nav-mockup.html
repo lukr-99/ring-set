@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halo navigation options</title>
+<meta name="claude:search" content="A clickable mockup of three navigation options for an Android health ring app. Switch between options, phone and wide layouts, and light and dark themes, tap the tabs and open the merged Settings page with its section chips. Below the mockup sit a table of where every old control moves, a recommendation and the chosen option.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design decision for the app owner, calm and exact
+   IDEA the app itself, running in a device frame, with the spec sheet beside it
+   PICTURE the live Halo screen (phone or wide), clickable, in the app's real palette
+   COLOUR Halo ink #060A17 / white ground, accent cyan, status and metric colors from Theme.kt
+   TYPE Roboto (the Material 3 default the app ships with)
+   LAYOUT controls across the top, device left, option notes right; stacks under 1000px */
+:root{color-scheme:light dark;--pbg:light-dark(#ffffff,#060A17);--pink:light-dark(#0C1630,#EAF0FF);--pdim:light-dark(#4D5D80,#8CA0C6);--pline:light-dark(#C7D2E8,#2B3A5E);--psf:light-dark(#EEF2FB,#0F1828);--pacc:light-dark(#0E97B4,#22D3EE);--ponacc:light-dark(#fff,#04121A)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--pbg);color:var(--pink);font:16px/1.55 Roboto,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3.5vw,48px) max(4vw,16px)}
+.wrap{max-width:1320px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 12px}
+.lead{max-width:68ch;color:var(--pdim);margin:0}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 20px;margin-top:22px;align-items:center}
+.grp{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.grp>span{font-size:14px;color:var(--pdim)}
+.pseg{display:inline-flex;border:1px solid var(--pline);border-radius:999px;padding:3px;background:var(--psf)}
+.pseg button{font:inherit;font-size:15px;font-weight:600;border:0;background:none;color:var(--pink);padding:0 16px;min-height:40px;border-radius:999px;cursor:pointer}
+.pseg button[aria-pressed=true]{background:var(--pacc);color:var(--ponacc)}
+.pseg button:focus-visible,.dev button:focus-visible,.dev input:focus-visible{outline:2px solid var(--pacc);outline-offset:2px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-top:26px}
+@media(min-width:1000px){.stage{grid-template-columns:minmax(0,1fr) 340px}}
+.holder{position:relative}
+.scaler{position:absolute;left:50%;top:0;transform-origin:top center}
+.notes{border-top:2px solid var(--pink);padding-top:14px}
+.notes h3{font-size:24px;line-height:1.15;margin:0 0 6px}
+.notes p{margin:0 0 12px;color:var(--pdim)}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-block:1px solid var(--pline);margin:14px 0}
+.nums div{padding:10px 8px 10px 0}
+.nums b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.nums span{font-size:13px;color:var(--pdim)}
+.notes ul{margin:0 0 12px;padding-left:18px}
+.notes li{margin-bottom:4px}
+.notes h4{font-size:15px;margin:12px 0 4px}
+.hint{font-size:14px;color:var(--pdim)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-size:14px;color:var(--pdim);font-weight:600;border-bottom:2px solid var(--pink);padding:8px 10px 8px 0}
+td{border-bottom:1px solid var(--pline);padding:9px 10px 9px 0;vertical-align:top}
+td:first-child{font-weight:600}
+tr.g td{border-bottom:0;padding-top:18px;font-size:14px;color:var(--pacc);font-weight:700}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:32px}
+@media(min-width:1000px){.two{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
+.rec{font-size:17px;max-width:70ch}
+ol.q{padding-left:20px;margin:0}
+ol.q li{margin-bottom:8px}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--pline)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:6.5em}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--pdim);font-weight:400}.stack tr.g td{padding-inline-start:0}.stack tr.g td::before{content:none}}
+
+/* ---------- the device: Halo's real tokens (ui/Theme.kt) ---------- */
+.dev{--bg:#060A17;--sf:#0F1828;--sv:#17223B;--on:#EAF0FF;--dim:#8CA0C6;--ol:#2B3A5E;--onpr:#04121A;--ok:#34D399;--warn:#FBBF24;--bad:#FB7185;--hr:#F472B6;--spo2:#22D3EE;--hrv:#A78BFA;--stress:#FBBF24;--steps:#34D399;--sleep:#818CF8;background:var(--bg);color:var(--on);font-family:Roboto,system-ui,sans-serif;border-radius:34px;border:10px solid #1b1f2a;box-shadow:0 1px 0 #2c3242 inset;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.dev.light{--bg:#EEF2FB;--sf:#FFFFFF;--sv:#E7EEFB;--on:#0C1630;--dim:#4D5D80;--ol:#C7D2E8;--onpr:#FFFFFF;--ok:#0F7A55;--warn:#B45309;--bad:#C81E3A;--hr:#C8286F;--spo2:#0E7490;--hrv:#7C5CE0;--stress:#B45309;--steps:#047857;--sleep:#4F46E5}
+.dev.phone{width:380px;height:800px}
+.dev.wide{width:1060px;height:640px;border-radius:24px}
+.dev button{font:inherit;color:inherit;cursor:pointer}
+.sb{height:28px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-size:13px;font-weight:600;color:var(--on)}
+.body{flex:1;display:flex;min-height:0;position:relative}
+.col{flex:1;display:flex;flex-direction:column;min-height:0}
+.scr{flex:1;overflow-y:auto;min-height:0;scrollbar-width:thin;position:relative}
+.pg{max-width:760px;margin:0 auto;padding:14px 18px 20px}
+.tb{flex:none;display:flex;align-items:center;gap:6px;padding:6px 10px 6px 18px;min-height:56px}
+.tb b{font-size:22px;flex:1}
+.ib{width:48px;height:48px;border:0;background:none;border-radius:50%;display:grid;place-items:center;color:var(--on)}
+.ib:hover{background:var(--sv)}
+.rchip{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--ol);background:var(--sf);font-size:14px;font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none}
+.hd{display:flex;align-items:flex-start;gap:10px;margin:4px 0 12px}
+.hd .t{flex:1}
+.hd small{display:block;font-size:13px;color:var(--dim);font-weight:500}
+.hd h2{font-size:26px;margin:0;line-height:1.2;color:var(--on)}
+.av{width:44px;height:44px;border-radius:50%;border:0;background:var(--pr);color:var(--onpr);font-weight:700;font-size:17px}
+.card{background:var(--sf);border-radius:18px;padding:16px;margin-bottom:12px}
+.muted{color:var(--dim);font-size:13px}
+.btn{border:0;border-radius:999px;min-height:44px;padding:0 20px;background:var(--pr);color:var(--onpr)!important;font-weight:600;font-size:15px}
+.btn-o{border:1px solid var(--ol);border-radius:999px;min-height:40px;padding:0 16px;background:none;font-weight:600;font-size:14px;white-space:nowrap}
+.btn-o:disabled,.btn:disabled{opacity:.45;cursor:default}
+.ringc{display:flex;align-items:center;gap:14px}
+.ringc .m{flex:1}
+.ringc .st{font-weight:700;color:var(--ok);font-size:14px}
+.ringc .nm{font-weight:600;font-size:16px}
+.bat{font-size:28px;font-weight:800;color:var(--pr);line-height:1;text-align:right}
+.bat small{display:block;font-size:11px;color:var(--dim);font-weight:500;margin-top:2px}
+.gauges{display:flex;justify-content:space-around;padding:6px 0}
+.gauge{text-align:center;font-size:13px;color:var(--dim);font-weight:600}
+.gauge svg{display:block;margin:0 auto 4px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:12px}
+.tile{background:var(--sf);border-radius:16px;padding:12px}
+.tile small{display:block;font-size:11px;font-weight:700;color:var(--dim)}
+.tile b{font-size:21px;display:block;line-height:1.25;white-space:nowrap}
+.tile span{font-size:11px;color:var(--dim)}
+.ins{display:flex;gap:10px;align-items:flex-start}
+.ins b{display:block}
+.sl{font-size:13px;font-weight:700;color:var(--dim);margin:16px 2px 8px}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+.chip{flex:none;height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--ol);background:var(--sf);font-size:13px;font-weight:600;transition:background .12s,color .12s}
+.chip.on{background:var(--pr);border-color:var(--pr);color:var(--onpr)!important}
+.big{font-size:56px;font-weight:800;line-height:1}
+/* nav */
+.bn{flex:none;margin:4px 12px 10px;background:var(--sf);border-radius:26px;display:flex;justify-content:space-around;padding:6px 4px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.ni{border:0;background:none;display:flex;flex-direction:column;align-items:center;min-width:64px;min-height:56px;padding:4px 2px;color:var(--dim)!important;font-size:12px;font-weight:500;border-radius:18px}
+.ni .pill{padding:4px 16px;border-radius:999px;display:grid;place-items:center;margin-bottom:2px}
+.ni.on{color:var(--pr)!important;font-weight:700}
+.ni.on .pill{background:color-mix(in srgb,var(--pr) 16%,transparent)}
+.rail{flex:none;width:92px;margin:8px 0 8px 8px;background:var(--sf);border-radius:24px;display:flex;flex-direction:column;align-items:center;padding:10px 0;gap:6px}
+.rail .gap{flex:1}
+/* settings */
+.sg{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.sg.wl{grid-template-columns:180px minmax(0,1fr)}
+.jr{position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0 10px;margin:0 -18px;padding-inline:18px}
+.sl2{position:sticky;top:8px;align-self:start;border-left:1px solid var(--ol);display:flex;flex-direction:column}
+.sl2 button{border:0;background:none;text-align:left;font-size:14px;min-height:36px;padding:0 12px;color:var(--dim)!important;border-left:3px solid transparent;margin-left:-2px;font-weight:500}
+.sl2 button.on{border-left-color:var(--pr);color:var(--pr)!important;font-weight:700}
+.sc{background:var(--sf);border-radius:16px;padding:16px 16px 4px;margin-bottom:12px;position:relative;scroll-margin-top:60px}
+.sc h3{margin:0;font-size:18px;color:var(--on)}
+.sc h3:focus{outline:none}
+.sc>p{margin:2px 0 4px;font-size:13px;color:var(--dim)}
+.sc.hl{animation:hl 1.2s}
+@keyframes hl{0%{background:var(--sf);box-shadow:none}12%,42%{background:color-mix(in srgb,var(--pr) 12%,var(--sf));box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--pr) 65%,transparent),0 0 0 4px color-mix(in srgb,var(--pr) 20%,transparent)}100%{background:var(--sf);box-shadow:none}}
+.sc.hl h3{animation:hlt 1.2s}
+@keyframes hlt{12%,42%{color:var(--pr)}}
+.sc.hl::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:2px;background:var(--pr);animation:hle 1.2s forwards}
+@keyframes hle{0%{transform:scaleY(0);opacity:1}12%,42%{transform:scaleY(1);opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.sc.hl,.sc.hl h3,.sc.hl::before{animation-duration:.01s}}
+.row{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0;border-top:1px solid var(--ol)}
+.sc>p+.row,.sc>h3+.row{border-top:0}
+.row.cl{flex-direction:column;align-items:stretch;gap:8px}
+.lab{flex:1}
+.lab b{display:block;font-size:15px;font-weight:600;color:var(--on)}
+.lab span{display:block;font-size:13px;color:var(--dim);line-height:1.35}
+.row.dis .lab,.row.dis .sw{opacity:.45}
+.sw{width:52px;height:32px;border-radius:16px;border:2px solid var(--dim);background:var(--sv);position:relative;flex:none;padding:0}
+.sw::after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:var(--dim);left:6px;top:6px;transition:all .15s}
+.sw.on{background:var(--pr);border-color:var(--pr)}
+.sw.on::after{background:var(--onpr);width:22px;height:22px;left:24px;top:3px}
+.fld{width:84px;height:40px;border:1px solid var(--ol);border-radius:10px;background:var(--bg);color:var(--on);font:inherit;font-size:16px;padding:0 10px;text-align:right}
+.fld.w{width:120px;text-align:left}
+.seg{display:flex;border:1px solid var(--ol);border-radius:999px;overflow:hidden}
+.seg button{flex:1;border:0;background:none;min-height:40px;font-size:13px;font-weight:600;padding:0 6px}
+.seg button+button{border-left:1px solid var(--ol)}
+.seg button.on{background:color-mix(in srgb,var(--pr) 18%,transparent);color:var(--pr)!important}
+.sws{display:flex;gap:10px}
+.swc{width:36px;height:36px;border-radius:50%;border:3px solid transparent;padding:0}
+.swc.on{border-color:var(--on)}
+.sub{font-size:12px;font-weight:700;color:var(--dim);padding:14px 0 2px;border-top:1px solid var(--ol)}
+.sub+.row{border-top:0}
+.dz{border:1.5px solid var(--bad);border-radius:12px;padding:6px 12px;margin:10px 0 12px}
+.dz>small{font-size:12px;font-weight:700;color:var(--bad)}
+.dz .row{border-top:0;min-height:48px}
+.btn-d{border:1px solid var(--bad);color:var(--bad)!important;background:none;border-radius:999px;min-height:40px;padding:0 16px;font-weight:600;font-size:14px}
+.prob{display:flex;gap:10px;align-items:flex-start;background:color-mix(in srgb,var(--warn) 14%,var(--sf));border-radius:12px;padding:12px;margin:8px 0 12px}
+.prob .lab span{color:var(--on);opacity:.8}
+.cnt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;padding:10px 0;font-size:14px}
+.cnt div{display:flex;align-items:center;gap:8px}
+.cnt b{margin-left:auto;font-weight:500;color:var(--dim);font-variant-numeric:tabular-nums}
+.lk{width:100%;border:0;background:none;text-align:left;display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0;border-top:1px solid var(--ol)}
+/* sheet */
+.scrim{position:absolute;inset:0;background:rgba(2,6,16,.5);z-index:5}
+.sheet{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;background:var(--sf);border-radius:28px 28px 0 0;z-index:6;padding:10px 20px 22px}
+.handle{width:36px;height:4px;border-radius:2px;background:var(--ol);margin:0 auto 14px}
+.sact{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.hyp{display:flex;align-items:flex-end;height:90px;gap:2px;margin:12px 0 6px}
+.hyp i{flex:1;border-radius:3px 3px 0 0;background:var(--sleep)}
+.empty{font-style:normal}
+</style>
+</head>
+<body>
+<header class="band">
+<div class="wrap">
+<h1>Halo navigation: three options</h1>
+<div class="decision" style="border:2px solid var(--pacc);border-radius:14px;padding:14px 18px;margin:4px 0 18px;max-width:78ch">
+<h2 style="font-size:22px;margin:0 0 6px">Decision: option A</h2>
+<ul style="margin:0;padding-left:20px">
+<li>Option A: one Settings tab that holds everything from Data, Ring, Control and You.</li>
+<li>Tabs in this order: Home, Stats, Sleep, Activity, Settings. Settings uses a gear icon.</li>
+<li>The Home ring card always shows, with status, battery and Sync now.</li>
+<li>Search on the Settings page comes later. It is on the backlog as an idea.</li>
+<li>Camera shutter stays in Settings, in its own section.</li>
+<li>Wide screens show a section list on the left of Settings; phones show the chip row.</li>
+</ul>
+<p class="hint" style="margin:8px 0 0">Options B and C stay below for reference.</p>
+</div>
+<p class="lead">Halo has 8 bottom tabs today, and Material allows 5. Every option keeps Home, Stats, Sleep and Activity and moves the controls from Data, Ring, Control and You. Tap through each one: the tabs, the ring status, and Settings with its section chips all work.</p>
+<div class="ctl" role="group" aria-label="Mockup controls">
+<div class="grp"><span>Option</span><div class="pseg" id="c-opt"><button data-v="A">A · Settings tab</button><button data-v="B">B · Ring chip</button><button data-v="C">C · Ring tab</button></div></div>
+<div class="grp"><span>Screen</span><div class="pseg" id="c-dev"><button data-v="phone">Phone</button><button data-v="wide">Wide</button></div></div>
+<div class="grp"><span>App theme</span><div class="pseg" id="c-th"><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div>
+</div>
+</div>
+</header>
+
+<main class="band" style="padding-top:0">
+<div class="wrap stage">
+<div class="holder" id="holder"><div class="scaler" id="scaler"><div class="dev phone" id="dev"></div></div></div>
+<aside class="notes" id="notes" aria-live="polite"></aside>
+</div>
+</main>
+
+<section class="band" style="background:var(--psf)">
+<div class="wrap two">
+<div>
+<h2>Recommendation: option A</h2>
+<p class="rec">Pick A. It is what you already agreed, it puts every setting in one labelled place, and the settings-pages rule fits it with no exceptions: one card per section, 56dp rows with a hint under each label, a chip jump row (11 sections, 12 in debug builds), the danger zone at the end of Your data, and no Save button. Sync stays one tap away on Home through the ring card, and auto-sync means most days nobody taps it. The cost is that ring status shows only on Home. If you miss it elsewhere, B's battery chip can be added to the top of each tab later without touching the bar. B shows status everywhere but hides Settings behind a gear and adds a top bar the app does not have today. C reads most like a ring or watch app, but it splits settings into two places, so people have to guess whether Auto-sync or Back up lives under Ring or under their avatar.</p>
+</div>
+<div>
+<h2>Open questions</h2>
+<ol class="q">
+<li>Tab name and icon: "Settings" with a gear, or "You" with a person?</li>
+<li>The merged page has about 40 rows, over the rule's 25-row line for search. Add search now or later?</li>
+<li>Camera shutter: keep it in Settings, or move it to Activity as a tool?</li>
+<li>Home ring card: always shown, or only when the ring is off or the last sync is old?</li>
+<li>Wide screens: a section list on the left (shown here), or the same chips as the phone?</li>
+<li>Tab order: Home, Stats, Sleep, Activity as agreed, or keep today's Activity before Sleep?</li>
+</ol>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Where every control goes</h2>
+<p class="hint" style="margin:0 0 12px">Every control on Data, Ring, Control and You today, where it lands in option A, and how B and C differ.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Control</th><th>Goes to (A)</th><th>In B and C</th></tr></thead>
+<tbody id="inv"></tbody>
+</table>
+</div>
+</div>
+</section>
+
+<script>
+{
+const ACC={CYAN:['#22D3EE','#0E97B4'],VIOLET:['#A78BFA','#7C5CE0'],EMBER:['#FB923C','#D9720F'],MINT:['#34D399','#0F9A6B'],ROSE:['#FB7185','#D64C63']};
+const S={opt:'A',dev:'phone',theme:'dark',accent:'CYAN',tab:'home',over:null,sheet:false,cur:null,sw:{}};
+try{const h=location.hash.slice(1).toUpperCase();if('ABC'.includes(h)&&h)S.opt=h}catch(e){}
+const P=d=>'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
+const teeth=[0,45,90,135,180,225,270,315].map(a=>{const r=a*Math.PI/180;return 'M'+(12+6.6*Math.cos(r)).toFixed(1)+' '+(12+6.6*Math.sin(r)).toFixed(1)+'L'+(12+9.2*Math.cos(r)).toFixed(1)+' '+(12+9.2*Math.sin(r)).toFixed(1)}).join('');
+const I={home:P('<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>'),stats:P('<path d="M4 19h16M5 15l4-5 4 3 6-7"/>'),sleep:P('<path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/>'),activity:P('<path d="M3 12h4l3-7 4 14 3-7h4"/>'),settings:P('<circle cx="12" cy="12" r="6.6"/><circle cx="12" cy="12" r="2.6"/><path d="'+teeth+'"/>'),ring:P('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/>'),back:P('<path d="M15 5l-7 7 7 7"/>'),sync:P('<path d="M20 11a8 8 0 00-14.5-4.5L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0014.5 4.5l1.5-2M20 20v-4.5h-4.5"/>'),chev:P('<path d="M9 5l7 7-7 7"/>'),warn:P('<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.2v.3"/>'),ok:P('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 10"/>')};
+const NAME={home:'Home',stats:'Stats',sleep:'Sleep',activity:'Activity',settings:'Settings',ring:'Ring'};
+const TABS={A:['home','stats','sleep','activity','settings'],B:['home','stats','sleep','activity'],C:['home','stats','sleep','activity','ring']};
+
+/* Settings sections, in the settings-pages order. Row: [type, label, hint, ...] */
+const SEC=[
+{id:'problems',chip:'Problems',t:'Problems',d:'Shown only while something needs fixing.',rows:[['prob','Battery saver may stop background logging','Android can pause Halo in your pocket. Let it run in the background.','Fix']]},
+{id:'you',chip:'You',t:'You',d:'Used for your insights and targets. Stored only on this phone.',rows:[['field','Name','Shown on Home','Alex','w'],['field','Birth year','Sets your HRV bands','1994'],['field','Height','cm','178'],['field','Weight','kg','74'],['seg','Sex','Tunes the heart-rate and HRV ranges',['Not set','Male','Female','Other'],0],['fieldb','Resting heart rate','From your synced data: 58 bpm','58','Measure'],['sub','Goals'],['field','Daily steps','Fills the steps ring on Home','8000'],['field','Sleep','Hours a night. Bedtime and wake-up are on the Sleep tab.','8']]},
+{id:'look',chip:'Appearance',t:'Appearance',d:'How Halo looks on this phone.',rows:[['theme'],['accent']]},
+{id:'ring',chip:'Ring',t:'Ring',d:'The rings Halo knows. One can be connected at a time.',rows:[['ringrow','Colmi R04','AA:BB:CC:DD:EE:01',1],['ringrow','Spare ring','AA:BB:CC:DD:EE:02',0],['btn','Add a ring nearby','Scans for rings close to the phone','Scan'],['toggle','Reconnect after setting','Makes a new interval stick',1],['sub','Troubleshooting'],['btn','Check ring','Reads the interval the ring has now','Check'],['btn','Reconnect','Drops the link and connects again','Reconnect'],['btn','Reset measurement','Use it when the interval is stuck at 0 or OFF','Reset']]},
+{id:'log',chip:'Logging',t:'Heart-rate logging',d:'How often the ring records heart rate on its own.',rows:[['interval'],['toggle','Continuous HR logging','Saves a reading every minute while Halo runs. Uses more battery.',0],['info','Keep-alive','Off'],['btn','Battery optimisation','Lets Android keep Halo running','Open'],['btn','Re-show notification','Brings the keep-alive back if you swiped it away','Show']]},
+{id:'sync',chip:'Sync',t:'Sync',d:'Pulls the readings the ring stores into Halo.',rows:[['toggle','Auto-sync','About every 5 min while Halo is open',1],['info','Last synced','12 min ago'],['btn','Ring clock','Set 12 min ago. Sent after every sync.','Set now']]},
+{id:'alerts',chip:'Alerts',t:'Health alerts',d:'Checked after each sync.',rows:[['toggle','Heart-rate alerts','A spike, or a long high heart rate with no activity logged',1],['field','Spike threshold','bpm','140']]},
+{id:'cam',chip:'Camera',t:'Camera shutter',d:'Shake or tap the ring to take a photo.',rows:[['btn','Accessibility service','Off. Lets Halo press the shutter in other apps.','Turn on'],['toggle','Camera gesture','Turn on the accessibility service first',0,1],['btn','Test tap','Presses the shutter once','Test',1]]},
+{id:'data',chip:'Data',t:'Your data',d:'Everything stays on this phone until you share it.',rows:[['counts'],['btn','Export & share','Sends every CSV through the share sheet','Share'],['btn','Back up','Saves all history and your profile to one file. Only a backup survives an uninstall.','Back up'],['danger','Restore from backup','Replaces all data in Halo with the file you pick','Restore']]},
+{id:'upd',chip:'Updates',t:'Updates',d:'Halo checks GitHub releases.',rows:[['info','Version','Halo v2.2'],['btn','Check for updates','Last checked today','Check']]},
+{id:'about',chip:'About',t:'About',d:'Who made it and how to reach them.',rows:[['link','About Halo','Who made it, send feedback, credits']]},
+{id:'dev',chip:'Developer',t:'Developer',d:'Debug builds only.',rows:[['seg','Ring link','How the app reaches the ring',['Bluetooth','Fake ring','PC bridge'],0]]}];
+const RING_IDS=['problems','ring','log','sync','alerts','cam','dev'],APP_IDS=['you','look','data','upd','about'];
+const ALL_IDS=SEC.map(s=>s.id);
+
+const lab=(l,h)=>'<div class="lab"><b>'+l+'</b>'+(h?'<span>'+h+'</span>':'')+'</div>';
+const swk=k=>S.sw[k];
+function row(r,sid){
+ const [ty,l,h]=r,k=sid+':'+l;
+ if(ty==='sub')return '<div class="sub">'+l+'</div>';
+ if(ty==='prob')return '<div class="prob"><span style="color:var(--warn)">'+I.warn+'</span>'+lab(l,h)+'<button class="btn-o">'+r[3]+'</button></div>';
+ if(ty==='toggle'){if(!(k in S.sw))S.sw[k]=!!r[3];const on=S.sw[k],dis=r[4];return '<div class="row'+(dis?' dis':'')+'">'+lab(l,h)+'<button class="sw'+(on?' on':'')+'" role="switch" aria-checked="'+on+'" aria-label="'+l+'" data-sw="'+k+'"'+(dis?' disabled':'')+'></button></div>'}
+ if(ty==='field')return '<div class="row">'+lab(l,h)+'<input class="fld'+(r[4]?' w':'')+'" aria-label="'+l+'" value="'+r[3]+'" inputmode="'+(r[4]?'text':'numeric')+'"></div>';
+ if(ty==='fieldb')return '<div class="row">'+lab(l,h)+'<input class="fld" aria-label="'+l+'" value="'+r[3]+'" inputmode="numeric"><button class="btn-o">'+r[4]+'</button></div>';
+ if(ty==='seg'){if(!(k in S.sw))S.sw[k]=r[4];return '<div class="row cl">'+lab(l,h)+'<div class="seg" role="radiogroup" aria-label="'+l+'">'+r[3].map((o,i)=>'<button role="radio" aria-checked="'+(i===S.sw[k])+'" class="'+(i===S.sw[k]?'on':'')+'" data-seg="'+k+'" data-i="'+i+'">'+o+'</button>').join('')+'</div></div>'}
+ if(ty==='theme')return '<div class="row cl">'+lab('Theme','System follows the phone')+'<div class="seg" role="radiogroup" aria-label="Theme">'+['System','Light','Dark'].map(o=>{const on=o.toLowerCase()===S.theme;return '<button role="radio" aria-checked="'+on+'" class="'+(on?'on':'')+'" data-theme-set="'+(o==='System'?'dark':o.toLowerCase())+'">'+o+'</button>'}).join('')+'</div></div>';
+ if(ty==='accent')return '<div class="row">'+lab('Accent','Colors buttons and charts')+'<div class="sws">'+Object.keys(ACC).map(a=>'<button class="swc'+(a===S.accent?' on':'')+'" style="background:'+ACC[a][S.theme==='dark'?0:1]+'" aria-label="'+a.toLowerCase()+' accent" aria-pressed="'+(a===S.accent)+'" data-acc="'+a+'"></button>').join('')+'</div></div>';
+ if(ty==='ringrow'){const act=r[3];return '<div class="row">'+lab(l,h)+(act?'<span style="color:var(--pr);font-weight:700;font-size:13px">Active</span>':'<button class="btn-o">Use</button>')+'<button class="ib" aria-label="Rename '+l+'" style="width:40px;height:40px">'+P('<path d="M4 20h4L19 9l-4-4L4 16z"/>')+'</button></div>'}
+ if(ty==='btn')return '<div class="row'+(r[4]?' dis':'')+'">'+lab(l,h)+'<button class="btn-o"'+(r[4]?' disabled':'')+'>'+r[3]+'</button></div>';
+ if(ty==='info')return '<div class="row">'+lab(l)+'<span class="muted" style="font-size:14px">'+h+'</span></div>';
+ if(ty==='interval'){const k2=sid+':int';if(!(k2 in S.sw))S.sw[k2]=2;return '<div class="row cl">'+lab('Logging interval','Lower means more detail and more battery use')+'<div class="seg" role="radiogroup" aria-label="Logging interval">'+['1','3','5','10','30','60'].map((o,i)=>'<button role="radio" aria-checked="'+(i===S.sw[k2])+'" class="'+(i===S.sw[k2]?'on':'')+'" data-seg="'+k2+'" data-i="'+i+'">'+o+' min</button>').join('')+'</div></div>'}
+ if(ty==='counts')return '<div class="cnt" aria-label="Stored readings">'+[['Heart rate','12,480','hr'],['Steps','2,016','steps'],['SpO₂','336','spo2'],['HRV','168','hrv'],['Stress','672','stress'],['Sleep','94 segs','sleep']].map(c=>'<div><span class="dot" style="background:var(--'+c[2]+')"></span>'+c[0]+'<b>'+c[1]+'</b></div>').join('')+'</div>';
+ if(ty==='danger')return '<div class="dz"><small>Danger zone</small><div class="row">'+lab(l,h)+'<button class="btn-d">'+r[3]+'</button></div></div>';
+ if(ty==='link')return '<button class="lk">'+lab(l,h)+'<span style="color:var(--dim)">'+I.chev+'</span></button>';
+ return '';
+}
+function settingsPage(ids,title,sub){
+ const secs=SEC.filter(s=>ids.includes(s.id));
+ const wide=S.dev==='wide',jump=secs.length>=4;
+ if(!S.cur||!ids.includes(S.cur))S.cur=secs[0].id;
+ const cards=secs.map(s=>'<section class="sc" id="sec-'+s.id+'" data-sec="'+s.id+'" aria-labelledby="h-'+s.id+'"><h3 id="h-'+s.id+'" tabindex="-1">'+s.t+'</h3>'+(s.d?'<p>'+s.d+'</p>':'')+s.rows.map(r=>row(r,s.id)).join('')+'</section>').join('');
+ let nav='';
+ if(jump&&wide)nav='<nav class="sl2" aria-label="Settings sections">'+secs.map(s=>'<button data-jump="'+s.id+'" class="'+(s.id===S.cur?'on':'')+'">'+s.chip+'</button>').join('')+'</nav>';
+ const chips=jump&&!wide?'<div class="jr"><div class="chips" aria-label="Settings sections">'+secs.map(s=>'<button class="chip'+(s.id===S.cur?' on':'')+'" data-jump="'+s.id+'">'+s.chip+'</button>').join('')+'</div></div>':'';
+ const head=title?'<div class="hd"><div class="t"><small>'+sub+'</small><h2>'+title+'</h2></div></div>':'';
+ return head+chips+(wide&&jump?'<div class="sg wl">'+nav+'<div>'+cards+'</div></div>':cards);
+}
+const gauge=(f,c,v,u,l)=>{const r=34,C=2*Math.PI*r*.75;return '<div class="gauge"><svg width="96" height="86" viewBox="0 0 96 86" aria-hidden="true"><g transform="rotate(135 48 48)"><circle cx="48" cy="48" r="'+r+'" fill="none" stroke="var(--sv)" stroke-width="9" stroke-dasharray="'+C+' 999" stroke-linecap="round"/><circle cx="48" cy="48" r="'+r+'" fill="none" stroke="'+c+'" stroke-width="9" stroke-dasharray="'+(C*f)+' 999" stroke-linecap="round"/></g><text x="48" y="50" text-anchor="middle" font-size="21" font-weight="800" fill="var(--on)">'+v+'</text><text x="48" y="66" text-anchor="middle" font-size="11" fill="var(--dim)">'+u+'</text></svg>'+l+'</div>'};
+const ringCard=full=>full
+ ?'<div class="card"><div class="ringc"><span class="dot" aria-hidden="true"></span><div class="m"><div class="st">Connected</div><div class="nm">Colmi R04</div><div class="muted">Last synced 12 min ago</div></div><div class="bat">82%<small>battery</small></div></div><div style="display:flex;gap:10px;margin-top:12px"><button class="btn" style="flex:1" data-sync>Sync now</button><button class="btn-o" style="min-height:44px">Measure HR</button></div></div>'
+ :'<div class="card" style="padding:10px 10px 10px 16px"><div class="ringc"><span class="dot" aria-hidden="true"></span><div class="m"><div class="nm" style="font-size:15px">Colmi R04 · 82%</div><div class="muted">Synced 12 min ago</div></div><button class="ib" aria-label="Sync now" data-sync>'+I.sync+'</button><button class="ib" aria-label="Open the Ring tab" data-tab="ring">'+I.chev+'</button></div></div>';
+function home(){
+ const o=S.opt;
+ const top=o==='B'?'':'<div class="hd"><div class="t"><small>Home</small><h2>Your day</h2></div>'+(o==='C'?'<button class="av" aria-label="You and app settings" data-over="app">A</button>':'')+'</div>';
+ return top+(o==='A'?ringCard(true):o==='C'?ringCard(false):'')+
+ '<div class="card"><div class="gauges">'+gauge(.78,'var(--pr)','78','Good','Wellness')+gauge(.78,'var(--steps)','6,240','of 8,000','Steps today')+'</div></div>'+
+ '<div class="tiles"><div class="tile"><small>RESTING HR</small><b style="color:var(--hr)">58</b><span>7-day</span></div><div class="tile"><small>SLEEP</small><b style="color:var(--sleep)">7h 20m</b><span>last night</span></div><div class="tile"><small>SPO₂</small><b style="color:var(--spo2)">97</b><span>7-day</span></div></div>'+
+ '<div class="sl">Insights</div><div class="card ins"><span style="color:var(--ok)">'+I.ok+'</span><div><b>Resting heart rate is low</b><span class="muted" style="font-size:14px">58 bpm over 7 days is in the good range for your age.</span></div></div>';
+}
+function stats(){
+ const pts=[62,60,64,71,68,59,57,63,75,82,70,66,61,58,64,69,73,67,62,60];
+ const W=300,H=110,mx=85,mn=50,d=pts.map((v,i)=>(i?'L':'M')+(i*W/(pts.length-1)).toFixed(1)+' '+(H-(v-mn)/(mx-mn)*H).toFixed(1)).join('');
+ return (S.opt==='B'?'':'<div class="hd"><div class="t"><small>Stats</small><h2>Heart rate · 7 days</h2></div></div>')+
+ '<div class="chips" style="margin-bottom:12px">'+['Heart rate','SpO₂','HRV','Stress','Steps'].map((c,i)=>'<button class="chip'+(i?'':' on')+'">'+c+'</button>').join('')+'</div>'+
+ '<div class="card"><svg viewBox="0 0 300 120" width="100%" height="140" preserveAspectRatio="none" aria-label="Heart rate line, 57 to 82 bpm"><path d="'+d+'" fill="none" stroke="var(--hr)" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg><div style="display:flex;justify-content:space-between" class="muted"><span>Avg 65</span><span>Min 57</span><span>Max 82</span></div></div>'+
+ '<div class="card" style="display:flex;align-items:center;gap:12px"><div style="flex:1"><div style="font-size:11px;font-weight:700;color:var(--hr)">LIVE HEART RATE</div><b style="font-size:30px">64</b> <span class="muted">bpm</span></div><button class="btn" style="background:var(--hr)">Measure</button></div>';
+}
+function sleep(){
+ const st=[3,2,1,2,3,2,1,1,2,3,4,2,1,2,3,3,2,1,2,4,2,3,2,1,2,3,4,3];
+ return (S.opt==='B'?'':'<div class="hd"><div class="t"><small>Sleep</small><h2>Last night</h2></div></div>')+
+ '<div class="card"><div class="big" style="color:var(--sleep)">7h 20m</div><div class="muted" style="font-size:14px">23:10 – 06:30 · Good · 91% efficient · 2 wake-ups</div><div class="hyp" aria-label="Sleep stages">'+st.map(s=>'<i style="height:'+(s*24)+'%;opacity:'+(.35+s*.16)+'"></i>').join('')+'</div><div style="display:flex;justify-content:space-between" class="muted"><span>Deep</span><span>Light</span><span>REM</span><span>Awake</span></div></div>'+
+ '<div class="card" style="display:flex;align-items:center;gap:12px"><div style="flex:1"><b>Sleep goal · 8h</b><div class="muted">Bedtime 22:45 · Wake 06:45</div></div><button class="btn-o">Set goal</button></div>';
+}
+function activity(){
+ return (S.opt==='B'?'':'<div class="hd"><div class="t"><small>Activity</small><h2>Real-time heart rate</h2></div></div>')+
+ '<div class="card" style="text-align:center"><div class="big" style="color:var(--hr)">--</div><div class="muted">bpm · starts when you start</div></div>'+
+ '<div class="chips" style="flex-wrap:wrap;margin-bottom:12px">'+['Workout','Lifting','Run','Walk','Cycling','Other'].map((c,i)=>'<button class="chip'+(i===3?' on':'')+'">'+c+'</button>').join('')+'</div>'+
+ '<button class="btn" style="width:100%;margin-bottom:10px">Start Walk</button><button class="btn-o" style="width:100%;min-height:44px">Mark activity (no live HR)</button>'+
+ '<div class="sl">Recent</div><div class="card" style="padding:4px 16px">'+[['Run','Mon 18:05','32m'],['Walk','Sun 10:40','54m']].map((w,i)=>'<div class="row"'+(i?'':' style="border-top:0"')+'>'+lab(w[0],w[1])+'<b style="color:var(--hr)">'+w[2]+'</b></div>').join('')+'</div>';
+}
+function ringTab(){
+ return '<div class="hd"><div class="t"><small>Ring</small><h2>Colmi R04</h2></div></div>'+
+ '<div class="card" style="display:flex;align-items:center;gap:16px"><svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="30" fill="none" stroke="var(--sv)" stroke-width="12"/><circle cx="42" cy="42" r="30" fill="none" stroke="var(--pr)" stroke-width="12" stroke-dasharray="155 999" transform="rotate(-90 42 42)" stroke-linecap="round"/><text x="42" y="48" text-anchor="middle" font-size="18" font-weight="800" fill="var(--on)">82%</text></svg><div style="flex:1"><div style="color:var(--ok);font-weight:700;font-size:14px">Connected</div><div class="muted">Last synced 12 min ago</div><button class="btn" style="margin-top:8px" data-sync>Sync now</button></div></div>'+
+ settingsPage(RING_IDS,'','');
+}
+function topbar(){
+ const o=S.opt;
+ if(S.over)return '<div class="tb"><button class="ib" aria-label="Back" data-back>'+I.back+'</button><b>'+(S.over==='settings'?'Settings':'You & app')+'</b></div>';
+ if(o==='B')return '<div class="tb"><b>'+NAME[S.tab]+'</b><button class="rchip" data-sheet aria-label="Ring connected, battery 82 percent. Open ring panel"><span class="dot"></span>82%</button><button class="ib" aria-label="Settings" data-over="settings">'+I.settings+'</button></div>';
+ return '';
+}
+function content(){
+ if(S.over==='settings')return settingsPage(ALL_IDS,'','');
+ if(S.over==='app')return settingsPage(APP_IDS,'','');
+ return {home,stats,sleep,activity,ring:ringTab,settings:()=>settingsPage(ALL_IDS,'Settings','Data, ring, control and you, in one place')}[S.tab]();
+}
+function nav(){
+ const items=TABS[S.opt].map(t=>'<button class="ni'+(t===S.tab&&!S.over?' on':'')+'" role="tab" aria-selected="'+(t===S.tab&&!S.over)+'" data-tab="'+t+'"><span class="pill">'+I[t]+'</span>'+NAME[t]+'</button>').join('');
+ if(S.dev==='wide')return '<nav class="rail" role="tablist" aria-label="Main">'+items+(S.opt==='B'?'<span class="gap"></span><button class="ni'+(S.over?' on':'')+'" data-over="settings"><span class="pill">'+I.settings+'</span>Settings</button>':'')+'</nav>';
+ if(S.over&&S.opt==='B')return '';
+ return '<nav class="bn" role="tablist" aria-label="Main">'+items+'</nav>';
+}
+function sheet(){
+ if(!S.sheet)return '';
+ return '<div class="scrim" data-close></div><div class="sheet" role="dialog" aria-label="Ring"><div class="handle"></div><div class="ringc"><span class="dot"></span><div class="m"><div class="st">Connected</div><div class="nm">Colmi R04</div><div class="muted">Last synced 12 min ago</div></div><div class="bat">82%<small>battery</small></div></div><button class="btn" style="width:100%;margin-top:14px" data-sync>Sync now</button><div class="sact"><button class="btn-o" style="min-height:44px">Reconnect</button><button class="btn-o" style="min-height:44px">Measure HR</button></div><button class="lk" style="margin-top:10px" data-ringset>'+lab('Ring settings','Rings, logging, alerts, camera')+'<span style="color:var(--dim)">'+I.chev+'</span></button></div>';
+}
+const dev=document.getElementById('dev');
+let lastKey='';
+function render(){
+ const key=S.opt+S.dev+S.tab+S.over;
+ const old=dev.querySelector('.scr'),keep=old&&key===lastKey?old.scrollTop:0;lastKey=key;
+ const pr=ACC[S.accent][S.theme==='dark'?0:1];
+ dev.className='dev '+S.dev+(S.theme==='light'?' light':'');
+ dev.style.setProperty('--pr',pr);
+ const body='<div class="col">'+topbar()+'<div class="scr" id="scr"><div class="pg">'+content()+'</div></div>'+(S.dev==='phone'?nav():'')+'</div>';
+ dev.innerHTML=(S.dev==='phone'?'<div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>':'')+'<div class="body">'+(S.dev==='wide'?nav():'')+body+sheet()+'</div>';
+ const scr=dev.querySelector('.scr');scr.scrollTop=keep;scr.addEventListener('scroll',spy,{passive:true});
+ for(const [id,v] of [['c-opt',S.opt],['c-dev',S.dev],['c-th',S.theme]])for(const b of document.querySelectorAll('#'+id+' button'))b.setAttribute('aria-pressed',b.dataset.v===v);
+ notes();fit();
+}
+let jumping=false,spyT;
+function spy(){
+ if(jumping)return;
+ const scr=dev.querySelector('.scr'),cards=[...scr.querySelectorAll('.sc')];if(!cards.length)return;
+ const line=scr.getBoundingClientRect().top+80+(scr.querySelector('.jr')?.offsetHeight||0);
+ let cur=cards[0].dataset.sec;for(const c of cards)if(c.getBoundingClientRect().top<=line)cur=c.dataset.sec;
+ if(scr.scrollTop+scr.clientHeight>=scr.scrollHeight-2)cur=cards[cards.length-1].dataset.sec;
+ if(cur!==S.cur){S.cur=cur;mark()}
+}
+function mark(){
+ for(const b of dev.querySelectorAll('[data-jump]'))b.classList.toggle('on',b.dataset.jump===S.cur);
+ const on=dev.querySelector('.chip.on[data-jump]');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function jump(id){
+ const scr=dev.querySelector('.scr'),card=dev.querySelector('#sec-'+id);if(!card)return;
+ const off=card.getBoundingClientRect().top-scr.getBoundingClientRect().top+scr.scrollTop-(scr.querySelector('.jr')?.offsetHeight||0)-8;
+ const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ S.cur=id;mark();jumping=true;
+ scr.scrollTo({top:off,behavior:rm?'auto':'smooth'});
+ clearTimeout(spyT);spyT=setTimeout(()=>{jumping=false;card.classList.remove('hl');void card.offsetWidth;card.classList.add('hl');card.querySelector('h3').focus({preventScroll:true})},rm?0:420);
+}
+dev.addEventListener('click',e=>{
+ const t=e.target.closest('button,[data-close]');if(!t)return;
+ const d=t.dataset;
+ if(d.tab){S.tab=d.tab;S.over=null;S.sheet=false;S.cur=null;render()}
+ else if(d.over){S.over=d.over;S.sheet=false;S.cur=null;render()}
+ else if(d.back!==undefined){S.over=null;render()}
+ else if(d.sheet!==undefined){S.sheet=true;render()}
+ else if(d.close!==undefined){S.sheet=false;render()}
+ else if(d.ringset!==undefined){S.sheet=false;S.over='settings';S.cur='ring';render();setTimeout(()=>jump('ring'),30)}
+ else if(d.jump)jump(d.jump);
+ else if(d.sw){S.sw[d.sw]=!S.sw[d.sw];t.classList.toggle('on');t.setAttribute('aria-checked',S.sw[d.sw])}
+ else if(d.seg){S.sw[d.seg]=+d.i;for(const b of t.parentNode.children){b.classList.toggle('on',b===t);b.setAttribute('aria-checked',b===t)}}
+ else if(d.themeSet){S.theme=d.themeSet;render()}
+ else if(d.acc){S.accent=d.acc;render()}
+ else if(d.sync!==undefined){const l=t.textContent;if(l){t.textContent='Syncing…';t.disabled=true;setTimeout(()=>{t.textContent=l;t.disabled=false},1200)}}
+});
+for(const id of ['c-opt','c-dev','c-th'])document.getElementById(id).addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;
+ if(id==='c-opt'){S.opt=v;S.over=null;S.sheet=false;S.cur=null;if(!TABS[v].includes(S.tab))S.tab='home';try{history.replaceState(null,'','#'+v.toLowerCase())}catch(_){}}
+ if(id==='c-dev')S.dev=v;if(id==='c-th')S.theme=v;render();
+});
+const holder=document.getElementById('holder'),scaler=document.getElementById('scaler');
+function fit(){
+ const w=S.dev==='phone'?400:1080,h=S.dev==='phone'?820:660;
+ const s=Math.min(1,holder.clientWidth/w);
+ scaler.style.transform='translateX(-50%) scale('+s+')';holder.style.height=(h*s)+'px';
+}
+const ro=new ResizeObserver(fit);ro.observe(holder);
+
+const NOTES={
+A:{t:'A · Settings tab',p:'Home, Stats, Sleep, Activity and Settings. Home gets a ring card with status, battery and Sync now. Settings is one scrolling page with 11 section cards and a chip jump row (a section list on wide screens).',n:[['1','tap to sync from Home'],['5','tabs'],['1','tap to any setting, plus a chip']],g:['Every setting in one labelled place.','Fits the settings-pages rule as written.','Closest to what you already agreed.'],w:['Ring status lives on Home only.','A long page (about 40 rows): chips carry it, search may follow.'],try:'Tap Settings, then a chip such as Data: the page scrolls and the card lights up. Change the theme or accent in Appearance.'},
+B:{t:'B · Ring chip and gear',p:'Four tabs only. Each tab gets a top bar with a ring chip (status dot and battery) and a gear. The chip opens a ring sheet with Sync now, Reconnect and Measure HR. The gear opens the same Settings page full screen.',n:[['2','taps to sync, from any tab'],['4','tabs'],['1','tap to Settings (gear)']],g:['Ring status and battery on every tab.','The bar has room; labels never squeeze.'],w:['A gear is easier to miss than a labelled tab.','Adds a top bar that costs about 56dp of height.','Ring things sit in two places: the sheet and Settings › Ring.'],try:'Tap the 82% chip for the ring sheet, then Ring settings to jump straight to that section.'},
+C:{t:'C · Ring tab and your menu',p:'Home, Stats, Sleep, Activity and Ring. The Ring tab is a device hub: status, Sync now, rings, logging, sync, alerts and camera. Your avatar on Home opens the rest: you, appearance, data, updates and about.',n:[['1','tap to sync from Home or Ring'],['5','tabs'],['2','taps to app settings']],g:['Splits the ring from you, like most ring and watch apps.','Ring status and sync have a tab of their own.'],w:['Two settings places: where is Auto-sync, where is Back up?','Departs from the agreed single Settings tab.'],try:'Open the Ring tab, then go back to Home and tap the round avatar for the app settings.'}};
+function notes(){
+ const n=NOTES[S.opt];
+ document.getElementById('notes').innerHTML='<h3>'+n.t+'</h3><p>'+n.p+'</p><div class="nums">'+n.n.map(x=>'<div><b>'+x[0]+'</b><span>'+x[1]+'</span></div>').join('')+'</div><h4>Good</h4><ul>'+n.g.map(x=>'<li>'+x+'</li>').join('')+'</ul><h4>Watch</h4><ul>'+n.w.map(x=>'<li>'+x+'</li>').join('')+'</ul><p class="hint" style="margin-top:12px">Try it: '+n.try+'</p>';
+}
+
+const INV=[
+['g','Data tab'],
+['Sync now','Home, ring card','B: ring sheet. C: Ring tab and the Home card.'],
+['Last synced','Home ring card, and Settings › Sync','Same in all three.'],
+['Bluetooth problem cards','Top of Home, and Settings › Problems','Problems show where the user is.'],
+['Stored counts per metric','Settings › Your data','C: your menu.'],
+['Export & share','Settings › Your data','C: your menu.'],
+['Back up','Settings › Your data','C: your menu.'],
+['Restore','Settings › Your data, danger zone','Replaces all data, so it gets the red block and a dialog.'],
+['Auto-sync','Settings › Sync','C: Ring tab.'],
+['"Continuous HR moved" note','Removed','It only pointed to Control.'],
+['g','Ring tab'],
+['Connection status and Connect','Home ring card','B: chip and sheet. C: Ring tab.'],
+['Battery level','Home ring card','B: chip on every tab. C: Ring tab and Home card.'],
+['Your rings: pick active, rename','Settings › Ring','C: Ring tab.'],
+['Add a ring nearby, found list','Settings › Ring','C: Ring tab.'],
+['Developer ring link (debug)','Settings › Developer, last','C: Ring tab.'],
+['g','Control tab'],
+['Status strip','Removed','Same facts as the ring card.'],
+['Logging interval, presets and custom','Settings › Heart-rate logging','C: Ring tab.'],
+['Reconnect after setting','Settings › Ring','C: Ring tab.'],
+['Check ring, Reconnect, Reset measurement','Settings › Ring › Troubleshooting','B: Reconnect also in the sheet.'],
+['Heart-rate alerts, spike threshold','Settings › Health alerts','C: Ring tab.'],
+['Ring clock: Check & set now','Settings › Sync','C: Ring tab.'],
+['Camera shutter: service, gesture, test','Settings › Camera shutter','Open question: maybe Activity.'],
+['Continuous HR, keep-alive, battery exemption, re-show notification','Settings › Heart-rate logging','C: Ring tab.'],
+['g','You tab'],
+['Name, birth year, height, weight, sex','Settings › You','C: your menu.'],
+['Resting HR: type, use calculated, measure','Settings › You','C: your menu.'],
+['Goals: daily steps, sleep hours','Settings › You › Goals','Sleep goal stays editable on Sleep too.'],
+['Theme and accent','Settings › Appearance','C: your menu.'],
+['Updates: version, check, install','Settings › Updates','C: your menu.'],
+['About Halo','Settings › About, a link row','C: your menu.'],
+['"Saved" tick','Next to each changed control','The rule: no Save button, a tick per row.']];
+document.getElementById('inv').innerHTML=INV.map(r=>r[0]==='g'?'<tr class="g"><td colspan="3">'+r[1]+'</td></tr>':'<tr><td data-l="Control">'+r[0]+'</td><td data-l="Goes to">'+r[1]+'</td><td data-l="B and C">'+r[2]+'</td></tr>').join('');
+
+if(matchMedia('(prefers-color-scheme: light)').matches&&document.documentElement.dataset.theme!=='dark')S.theme='light';
+if(document.documentElement.dataset.theme==='dark')S.theme='dark';
+render();
+}
+</script>
+</body>
+</html>
