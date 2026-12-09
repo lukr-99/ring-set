@@ -69,6 +69,11 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    // Findings that existed when CI was added; only new ones fail lint. Regenerate with
+    // `gradlew updateLintBaseline` after fixing old ones.
+    lint {
+        baseline = file("lint-baseline.xml")
+    }
     buildFeatures {
         compose = true
         buildConfig = true
