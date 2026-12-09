@@ -12,3 +12,9 @@ keystore.properties
 /backups/
 .idea/
 *.iml
+# Agent and tool output (can hold personal health test data)
+artifacts/
+.kotlin/
+.vscode/
+.DS_Store
+Thumbs.db

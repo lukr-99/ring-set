@@ -162,6 +162,30 @@ Data flows `RingBle` → `RingRepository` → **Room** → `RingViewModel` → C
 Kotlin 2.0.21 · Jetpack Compose + Material 3 · Room · Coroutines/Flow · MVVM · custom Canvas charts.
 Gradle 8.9 · AGP 8.5.2 · compileSdk 35 · minSdk 26 (Android 8.0+).
 
+## Scope
+
+Halo is for **Android 8.0+** phones and **Colmi R0x-family rings** only. It is a personal hobby
+project. Non-goals: iOS, other ring brands, accounts, cloud sync, and medical use. The readings are
+for general wellness and are not medical advice.
+
+## Data safety
+
+Your data stays on the phone in the app's private storage. Back it up with **Data → Backup &
+restore** (full JSON) or the CSV export before you uninstall or reinstall the app, because
+uninstalling erases it. If `installDebug` fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, see
+[docs/pitfalls.md](docs/pitfalls.md) for how to reinstall without losing history. Signing and
+updates: [docs/RELEASING.md](docs/RELEASING.md). Security notes: [SECURITY.md](SECURITY.md).
+
+## Test and CI
+
+```powershell
+.\gradlew.bat testDebugUnitTest assembleDebug lintDebug
+```
+
+CI runs the same tasks locally through Kiln (`.kiln/workflows/ci.yml`). Details, emulator checks and
+the commit and pull request rules are in [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in
+[CHANGELOG.md](CHANGELOG.md).
+
 ## Credits
 
 Protocol reverse-engineering by [tahnok/colmi_r02_client](https://github.com/tahnok/colmi_r02_client)
