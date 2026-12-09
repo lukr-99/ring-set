@@ -40,7 +40,7 @@ lines, do not just append.
 - To do: RS-8 to RS-11, RS-18 (no way to remove a ring), RS-19 (Ring header shows old address).
 - Backlog: RS-7 toolchain upgrade plus compose-kit, RS-12 to RS-17 (phone-side HR alerts and
   more), RS-22 search in Settings.
-- Owner checks open: today's HR history on R04_EBDF after a few hours of wear.
+- Owner checks open: today's HR history on the new ring after a few hours of wear.
 - Stale comments name the old tabs in `ble/RingBle.kt:364` and the debug `DebugTransports.kt:14`.
 - Old worktree `.claude/worktrees/about-page-c24a3f` predates this work. Ask before removing it.
 
