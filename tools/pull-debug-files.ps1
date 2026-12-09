@@ -16,13 +16,12 @@ $ErrorActionPreference = 'Stop'
 
 $adb = Get-AdbPath
 $device = Get-AuthorizedDeviceSerial -Adb $adb -RequestedSerial $Serial
-$destinationPath = [System.IO.Path]::GetFullPath($Destination)
+$destinationPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
 [System.IO.Directory]::CreateDirectory($destinationPath) | Out-Null
 
-$listing = & $adb -s $device exec-out run-as $PackageName sh -c 'ls -1 files' 2>$null
-if ($LASTEXITCODE -ne 0) {
-    throw 'Could not read app-private files. Confirm this is a debuggable build.'
-}
+$listing = Invoke-NativeCommand -FilePath $adb `
+    -Arguments @('-s', $device, 'exec-out', 'run-as', $PackageName, 'sh', '-c', 'ls -1 files') `
+    -FailureMessage 'Could not read app-private files. Confirm this is a debuggable build'
 
 $names = @($listing | ForEach-Object { $_.Trim() } | Where-Object { $_ -match $FilePattern })
 foreach ($name in $names) {
@@ -30,20 +29,16 @@ foreach ($name in $names) {
     if ($leaf -ne $name) {
         throw "Unsafe filename returned by device: $name"
     }
-    $lines = & $adb -s $device exec-out run-as $PackageName cat "files/$leaf"
-    if ($LASTEXITCODE -ne 0) {
+    $target = Join-Path $destinationPath $leaf
+    $partial = "$target.part"
+    # Byte-exact: adb writes straight to the file, so nothing goes through the text pipeline.
+    $process = Start-Process -FilePath $adb -NoNewWindow -Wait -PassThru `
+        -ArgumentList @('-s', $device, 'exec-out', 'run-as', $PackageName, 'cat', "files/$leaf") `
+        -RedirectStandardOutput $partial
+    if ($process.ExitCode -ne 0) {
+        Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue
         throw "Failed to pull files/$leaf"
     }
-    $target = Join-Path $destinationPath $leaf
-    [System.IO.File]::WriteAllText(
-        $target,
-        ($lines -join "`n"),
-        [System.Text.UTF8Encoding]::new($false)
-    )
+    Move-Item -LiteralPath $partial -Destination $target -Force
     Write-Host "Pulled $leaf -> $target" -ForegroundColor Green
 }
-
-if ($names.Count -eq 0) {
-    Write-Host 'No matching debug export files were found.' -ForegroundColor Yellow
-}
-
