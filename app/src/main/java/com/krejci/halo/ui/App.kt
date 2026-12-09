@@ -198,7 +198,7 @@ private fun NavItem(s: Screen, on: Boolean, onClick: () -> Unit) {
     LaunchedEffect(on) { if (on) bring.bringIntoView() }
     Column(
         Modifier.bringIntoViewRequester(bring)
-            .defaultMinSize(minWidth = 64.dp, minHeight = 56.dp)
+            .defaultMinSize(minWidth = 68.dp, minHeight = 56.dp)
             .clip(RoundedCornerShape(18.dp))
             .selectable(selected = on, role = Role.Tab, onClick = onClick)
             .testTag("nav_${s.tag}")

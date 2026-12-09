@@ -40,12 +40,14 @@ fun ChoiceChip(label: String, selected: Boolean, modifier: Modifier = Modifier, 
             .background(if (selected) c.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant)
             .border(1.dp, if (selected) c else Color.Transparent, RoundedCornerShape(12.dp))
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 11.dp),
+            .heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label, color = if (selected) c else MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.Center,
+            fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.SemiBold,
+            // Two lines, so a long label or a large system font never cuts a word off.
+            maxLines = 2, softWrap = true, textAlign = TextAlign.Center,
         )
     }
 }
