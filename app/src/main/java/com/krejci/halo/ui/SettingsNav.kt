@@ -37,9 +37,18 @@ object SettingsNav {
      * page pixels, in page order; [scroll] is the page's scroll offset. A section counts as current
      * once its top is within [slack] pixels of the top of the view. At the very end of the page the
      * last section wins, even when it is too short to reach the top.
+     *
+     * After a tap in the jump row, [pinned] is the section that was tapped and [pinnedScroll] the
+     * offset the jump ended at (null while it is still moving). The tapped section stays current
+     * until the reader scrolls away from that offset, so a short section near the bottom, which
+     * cannot reach the top, still shows as the one that was tapped.
      */
-    fun currentIndex(tops: List<Int>, scroll: Int, slack: Int, atEnd: Boolean = false): Int {
+    fun currentIndex(
+        tops: List<Int>, scroll: Int, slack: Int, atEnd: Boolean = false,
+        pinned: Int? = null, pinnedScroll: Int? = null,
+    ): Int {
         if (tops.isEmpty()) return 0
+        if (pinned != null && pinned in tops.indices && (pinnedScroll == null || pinnedScroll == scroll)) return pinned
         if (atEnd) return tops.lastIndex
         var current = 0
         for (i in tops.indices) if (tops[i] <= scroll + slack) current = i

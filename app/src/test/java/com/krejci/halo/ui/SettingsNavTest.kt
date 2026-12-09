@@ -56,4 +56,25 @@ class SettingsNavTest {
         assertEquals(1, SettingsNav.currentIndex(tops, scroll = 600, slack = 0))
         assertEquals(0, SettingsNav.currentIndex(emptyList(), scroll = 600, slack = 0))
     }
+
+    @Test
+    fun tappedSectionStaysCurrentWhileTheJumpMoves() {
+        val tops = listOf(0, 500, 900, 1400)
+        // Jump to section 1 still moving: the scroll is somewhere in section 0.
+        assertEquals(1, SettingsNav.currentIndex(tops, scroll = 100, slack = 40, pinned = 1, pinnedScroll = null))
+    }
+
+    @Test
+    fun tappedShortSectionAtTheBottomStaysCurrentUntilTheReaderScrolls() {
+        val tops = listOf(0, 500, 900, 1400)
+        // Section 2 was tapped, but the page stops at 1100 where section 3 would win as "at end".
+        assertEquals(2, SettingsNav.currentIndex(tops, scroll = 1100, slack = 40, atEnd = true, pinned = 2, pinnedScroll = 1100))
+        // The reader scrolls: the normal rules take over again.
+        assertEquals(1, SettingsNav.currentIndex(tops, scroll = 700, slack = 40, pinned = 2, pinnedScroll = 1100))
+    }
+
+    @Test
+    fun pinOutsideTheListIsIgnored() {
+        assertEquals(0, SettingsNav.currentIndex(listOf(0, 500), scroll = 0, slack = 0, pinned = 5, pinnedScroll = 0))
+    }
 }

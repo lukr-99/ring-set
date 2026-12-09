@@ -1,5 +1,6 @@
 # Smallest useful journey: the app launches on Home, and the Settings tab opens with its sections.
 # Elements are selected by Compose test tags exposed through testTagsAsResourceId (`id:`).
+# Ring is the third chip, so it is on screen at start even on a 360dp phone.
 appId: com.krejci.halo
 name: Launch smoke
 ---
@@ -14,7 +15,7 @@ name: Launch smoke
 - assertVisible:
     id: "screen_settings"
 - tapOn:
-    id: "settings_jump_data"
+    id: "settings_jump_ring"
 - assertVisible:
-    id: "settings_section_data"
+    id: "settings_section_ring"
 - takeScreenshot: settings

@@ -76,7 +76,7 @@ enum class Screen(val label: String, val icon: ImageVector) {
 /** From this width up (landscape phones, tablets) the tabs sit in a side rail. */
 private const val RAIL_MIN_WIDTH_DP = 600
 /** Content never gets wider than this, so lines stay readable on big screens. */
-private val CONTENT_MAX_WIDTH = 760.dp
+internal val CONTENT_MAX_WIDTH = 760.dp
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -116,9 +116,11 @@ private fun ScreenHost(
     screen: Screen, showAbout: Boolean, vm: RingViewModel, onExportShare: () -> Unit, onScan: () -> Unit,
     onOpenAbout: () -> Unit, onCloseAbout: () -> Unit, modifier: Modifier,
 ) {
+    // Held here, not in SettingsScreen, so the page keeps its place while About is open.
+    val settingsScroll = rememberSaveable(screen, saver = ScrollState.Saver) { ScrollState(0) }
     if (screen == Screen.SETTINGS && !showAbout) {
         // Settings scrolls on its own, under a jump row that stays put.
-        Box(modifier) { SettingsScreen(vm, onExportShare, onScan, onOpenAbout) }
+        Box(modifier) { SettingsScreen(vm, settingsScroll, onExportShare, onScan, onOpenAbout) }
         return
     }
     val scroll = rememberSaveable(screen, showAbout, saver = ScrollState.Saver) { ScrollState(0) }

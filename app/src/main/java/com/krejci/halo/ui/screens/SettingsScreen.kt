@@ -3,6 +3,7 @@ package com.krejci.halo.ui.screens
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -22,6 +23,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -39,8 +42,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.krejci.halo.ble.DebugTransports
+import com.krejci.halo.ui.CONTENT_MAX_WIDTH
 import com.krejci.halo.ui.RingViewModel
 import com.krejci.halo.ui.SettingsNav
 import com.krejci.halo.ui.SettingsSection
@@ -65,7 +69,8 @@ import kotlinx.coroutines.launch
 
 /** From this content width up, the jump chips become a section list on the left. */
 private val SECTION_LIST_MIN_WIDTH = 720.dp
-private val CONTENT_MAX_WIDTH = 760.dp
+/** Top padding of the page; the section list uses it too, so both start on one line. */
+private val PAGE_TOP = 16.dp
 private val SECTION_LIST_WIDTH = 168.dp
 private val CARD = RoundedCornerShape(18.dp)
 
@@ -75,24 +80,38 @@ private val CARD = RoundedCornerShape(18.dp)
  * a section list on the left. Both follow the scroll and jump to a section on tap.
  */
 @Composable
-fun SettingsScreen(vm: RingViewModel, onExportShare: () -> Unit, onScan: () -> Unit, onOpenAbout: () -> Unit) {
+fun SettingsScreen(
+    vm: RingViewModel, scroll: ScrollState, onExportShare: () -> Unit, onScan: () -> Unit, onOpenAbout: () -> Unit,
+) {
     val sections = remember { SettingsNav.sections(developer = DebugTransports.AVAILABLE) }
-    val scroll = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     val scope = rememberCoroutineScope()
     val tops = remember { mutableStateMapOf<SettingsSection, Int>() }
     var highlighted by remember { mutableStateOf<SettingsSection?>(null) }
+    // The section last tapped in the jump row, and the offset its jump ended at (null while moving).
+    var pinned by remember { mutableStateOf<SettingsSection?>(null) }
+    var pinnedScroll by remember { mutableStateOf<Int?>(null) }
     val slack = with(LocalDensity.current) { 48.dp.roundToPx() }
     val current by remember {
         derivedStateOf {
             val known = sections.map { tops[it] ?: Int.MAX_VALUE }
             val atEnd = scroll.maxValue > 0 && scroll.value >= scroll.maxValue
-            sections[SettingsNav.currentIndex(known, scroll.value, slack, atEnd)]
+            val pin = pinned?.let { sections.indexOf(it) }?.takeIf { it >= 0 }
+            sections[SettingsNav.currentIndex(known, scroll.value, slack, atEnd, pin, pinnedScroll)]
         }
     }
     val jumpTo: (SettingsSection) -> Unit = { s ->
         scope.launch {
             highlighted = s
-            tops[s]?.let { scroll.animateScrollTo(it) }
+            pinned = s; pinnedScroll = null
+            // A drag during the jump cancels it; the pin then ends at the next scroll.
+            try { tops[s]?.let { scroll.animateScrollTo(it) } } finally { pinnedScroll = scroll.value }
+        }
+    }
+    // Once the reader scrolls away from where a jump ended, the pin is gone for good.
+    LaunchedEffect(scroll) {
+        snapshotFlow { scroll.value }.collect { v ->
+            val at = pinnedScroll
+            if (pinned != null && at != null && v != at) { pinned = null; pinnedScroll = null }
         }
     }
     LaunchedEffect(highlighted) {
@@ -105,7 +124,7 @@ fun SettingsScreen(vm: RingViewModel, onExportShare: () -> Unit, onScan: () -> U
         val page: @Composable (Modifier) -> Unit = { modifier ->
             Column(
                 modifier.verticalScroll(scroll).testTag("screen_settings")
-                    .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 24.dp),
+                    .padding(start = 18.dp, end = 18.dp, top = PAGE_TOP, bottom = 24.dp),
             ) {
                 ScreenHeader("Settings", "Your profile, the ring and the app",
                     "Everything you can change in Halo, on one page. Tap a chip to jump to a section. " +
@@ -149,6 +168,7 @@ fun SettingsScreen(vm: RingViewModel, onExportShare: () -> Unit, onScan: () -> U
 }
 
 /** Phones: a sideways-scrolling row of chips, one per section, above the page. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun JumpChips(sections: List<SettingsSection>, current: SettingsSection, onJump: (SettingsSection) -> Unit) {
     val row = rememberScrollState()
@@ -159,8 +179,11 @@ private fun JumpChips(sections: List<SettingsSection>, current: SettingsSection,
     ) {
         for (s in sections) {
             val on = s == current
+            // Keep the current chip on screen: on a narrow phone the later chips start off the edge.
+            val bring = remember { BringIntoViewRequester() }
+            LaunchedEffect(on) { if (on) bring.bringIntoView() }
             Box(
-                Modifier.clip(RoundedCornerShape(50))
+                Modifier.bringIntoViewRequester(bring).clip(RoundedCornerShape(50))
                     .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant)
                     .selectable(selected = on, role = Role.Tab) { onJump(s) }
                     .testTag("settings_jump_${s.tag}")
@@ -180,7 +203,7 @@ private fun JumpChips(sections: List<SettingsSection>, current: SettingsSection,
 /** Wide screens: the sections as a list on the left; the current one is marked. */
 @Composable
 private fun SectionList(sections: List<SettingsSection>, current: SettingsSection, onJump: (SettingsSection) -> Unit, modifier: Modifier) {
-    Column(modifier.selectableGroup().verticalScroll(rememberScrollState()).padding(start = 8.dp, top = 88.dp, end = 4.dp)) {
+    Column(modifier.selectableGroup().verticalScroll(rememberScrollState()).padding(start = 8.dp, top = PAGE_TOP, end = 4.dp)) {
         for (s in sections) {
             val on = s == current
             Box(

@@ -48,7 +48,7 @@ fun RingStatusCard(vm: RingViewModel) {
     val syncing by vm.syncing.collectAsStateWithLifecycle()
     val syncStatus by vm.syncStatus.collectAsStateWithLifecycle()
     val rings by vm.rings().collectAsStateWithLifecycle(emptyList())
-    val ringName = rings.firstOrNull { it.mac == vm.activeMac() }?.name ?: "Colmi R04"
+    val ringName = ringLabel(vm.activeMac(), rings.firstOrNull { it.mac == vm.activeMac() }?.name)
 
     val stateText = when (conn) { Conn.CONNECTED -> "Connected"; Conn.CONNECTING -> "Connecting…"; Conn.DISCONNECTED -> "Not connected" }
     val stateColor = when (conn) {
@@ -75,6 +75,11 @@ fun RingStatusCard(vm: RingViewModel) {
                         Modifier.testTag("last_synced").semantics { liveRegion = LiveRegionMode.Polite },
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
                     )
+                    // The result of the last sync ("Synced ..." or what failed) stays visible until the next one.
+                    if (!syncing && syncStatus.isNotBlank()) Text(
+                        syncStatus, Modifier.testTag("sync_result"),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3,
+                    )
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     val b = battery
@@ -99,4 +104,11 @@ fun RingStatusCard(vm: RingViewModel) {
             }
         }
     }
+}
+
+/** The ring's saved name, its address when it has no name, or "No ring" when none is set up. */
+internal fun ringLabel(activeMac: String, savedName: String?): String = when {
+    !savedName.isNullOrBlank() -> savedName
+    activeMac.isNotBlank() -> activeMac
+    else -> "No ring"
 }
