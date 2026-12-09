@@ -1,0 +1,9 @@
+# Smallest useful journey: the app launches and draws its first screen.
+# Replace the assertion with a stable element of your first screen (prefer Compose test tags
+# exposed through testTagsAsResourceId, selected with `id:`). Use the debug applicationId
+# (including any applicationIdSuffix) when flows run against debug builds.
+appId: com.krejci.halo
+name: Launch smoke
+---
+- launchApp
+- takeScreenshot: launch
