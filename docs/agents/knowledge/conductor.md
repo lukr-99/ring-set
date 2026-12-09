@@ -31,7 +31,13 @@ lines, do not just append.
 - 2026-12-09: main `f3e41cb` plus open work.
   - RS-2 CodePrint baseline and Kiln CI: branch `chore/codeprint-kiln`.
   - RS-3 BLE emulator bridge: branch `feat/emulator-ble-bridge`, another session.
-  - RS-4 UI audit against CodePrint and compose-kit: separate subagent.
+  - RS-4 UI audit against CodePrint and compose-kit: finished.
+  - RS-5 UI batch 1 (To do): theme mode, semantic colors, touch targets and a11y with test tags,
+    error and empty states, insets. Starts after the RS-3 bridge branch lands, because both edit the
+    Ring and Control screens. Use a local `ThemeMode` shaped like compose-kit's for now.
+  - RS-6 nav consolidation into a Settings tab: backlog, mockup first.
+  - RS-7 toolchain upgrade (AGP 9.4, Kotlin 2.4) plus compose-kit adoption: backlog. compose-kit is
+    blocked until then.
 - Owner checks open: none recorded.
 
 ## Recent decisions
