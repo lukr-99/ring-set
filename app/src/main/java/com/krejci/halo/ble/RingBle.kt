@@ -55,9 +55,9 @@ class RingBle(
     /** Invoked (on the main thread) each time the ring signals a "take photo" gesture. */
     var onCameraShutter: (() -> Unit)? = null
 
-    private var hasBigData = false
+    @Volatile private var hasBigData = false
     private var connecting = false
-    private var ready = false
+    @Volatile private var ready = false
     private var pending: (() -> Unit)? = null
     private var connectTimeout: Runnable? = null
     private var clockTimeout: Runnable? = null

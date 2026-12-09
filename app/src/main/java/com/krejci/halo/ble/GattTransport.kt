@@ -64,6 +64,8 @@ class GattTransport(
         this.listener = listener
         writes.clear()
         val a = adapter() ?: throw IllegalStateException("No Bluetooth adapter")
+        // Release a handle left from an earlier attempt; Android allows only a few GATT clients.
+        try { gatt?.close() } catch (_: Exception) {}
         gatt = a.getRemoteDevice(address).connectGatt(context, false, cb, BluetoothDevice.TRANSPORT_LE)
     }
 

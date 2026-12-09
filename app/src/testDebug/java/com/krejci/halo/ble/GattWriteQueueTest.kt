@@ -116,4 +116,71 @@ class GattWriteQueueTest {
         assertEquals(0, q.size)
         assertTrue(dropped.isEmpty())
     }
+
+    /** A stack that takes every write at once and reports completion only when the test says so. */
+    private class ManualStack(var result: Result = Result.SENT) : GattWriteQueue.Sink {
+        val delivered = mutableListOf<Byte>()
+        var calls = 0
+        override fun send(channel: Channel, packet: ByteArray): Result {
+            calls++
+            if (result == Result.SENT) delivered += packet[1]
+            return result
+        }
+    }
+
+    @Test
+    fun aLateCompletionAfterTheTimeoutDoesNotFinishTheNextWrite() {
+        val clock = VirtualScheduler()
+        val stack = ManualStack()
+        val dropped = mutableListOf<Byte>()
+        val q = GattWriteQueue(clock, stack, { _, p, _ -> dropped += p[1] })
+
+        for (i in 0 until 3) q.enqueue(Channel.COMMAND, pkt(i))
+        assertEquals(listOf<Byte>(0), stack.delivered)
+
+        // No completion for write 0: the queue gives up on it after the timeout and sends write 1.
+        clock.advanceBy(GattWriteQueue.COMPLETE_TIMEOUT_MS)
+        assertEquals(listOf<Byte>(0, 1), stack.delivered)
+
+        // Now the late completion for write 0 arrives. It must not finish write 1.
+        q.onWriteComplete()
+        assertEquals(listOf<Byte>(0, 1), stack.delivered)
+
+        // The real completion for write 1 lets write 2 go.
+        q.onWriteComplete()
+        assertEquals(listOf<Byte>(0, 1, 2), stack.delivered)
+        assertTrue(dropped.isEmpty())
+    }
+
+    @Test
+    fun aLateCompletionAfterClearDoesNotFinishTheNextWrite() {
+        val clock = VirtualScheduler()
+        val stack = ManualStack()
+        val q = GattWriteQueue(clock, stack, { _, _, _ -> })
+
+        q.enqueue(Channel.COMMAND, pkt(0))
+        q.clear()
+        q.enqueue(Channel.COMMAND, pkt(5))
+        q.enqueue(Channel.COMMAND, pkt(6))
+        assertEquals(listOf<Byte>(0, 5), stack.delivered)
+
+        q.onWriteComplete() // late, for write 0
+        assertEquals(listOf<Byte>(0, 5), stack.delivered)
+        q.onWriteComplete() // for write 5
+        assertEquals(listOf<Byte>(0, 5, 6), stack.delivered)
+    }
+
+    @Test
+    fun aRejectedWriteIsDroppedAtOnceWithoutRetries() {
+        val clock = VirtualScheduler()
+        val stack = ManualStack(Result.FAILED)
+        val dropped = mutableListOf<Byte>()
+        val q = GattWriteQueue(clock, stack, { _, p, _ -> dropped += p[1] })
+
+        q.enqueue(Channel.COMMAND, pkt(1))
+        q.enqueue(Channel.COMMAND, pkt(2))
+        assertEquals(listOf<Byte>(1, 2), dropped)
+        assertEquals("no retries for a rejected write", 2, stack.calls)
+        assertEquals(0, q.size)
+    }
 }
