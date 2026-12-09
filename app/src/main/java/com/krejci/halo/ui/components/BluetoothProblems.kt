@@ -60,7 +60,9 @@ fun BluetoothProblems(vm: RingViewModel, onScan: (() -> Unit)? = null, showNoRin
         onDispose { context.unregisterReceiver(receiver) }
     }
 
-    val permissionDenied = !connectOk || (!nearbyOk && scanProblem == ScanProblem.PERMISSION_DENIED)
+    // Only after Android actually refused: MainActivity and the scan report it. A fresh install that has
+    // not asked yet shows nothing.
+    val permissionDenied = scanProblem == ScanProblem.PERMISSION_DENIED && (!connectOk || !nearbyOk)
     Column {
         if (permissionDenied) {
             ProblemCard(

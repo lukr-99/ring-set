@@ -178,7 +178,7 @@ private val HaloTypography = Typography().let { t ->
 }
 
 /** Text or icon color that reads on top of [bg]: near-black on bright colors, white on dark ones. */
-fun contentOn(bg: Color): Color = if (bg.luminance() > 0.4f) Color(0xFF0B1220) else Color.White
+fun contentOn(bg: Color): Color = if (bg.luminance() > 0.18f) Color(0xFF0B1220) else Color.White
 
 /**
  * Per-metric accent colors (semantic, independent of the app accent). The dark set is bright; the

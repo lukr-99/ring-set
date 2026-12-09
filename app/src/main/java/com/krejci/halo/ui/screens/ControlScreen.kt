@@ -274,7 +274,7 @@ private fun CameraShutterSection(vm: RingViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Camera gesture", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                    Text(if (camOn) "On — shake or tap the ring to shoot" else "Off", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (camOn) "On. Shake or tap the ring to shoot." else "Off", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = camOn, onCheckedChange = { vm.setCameraGesture(it) })
             }

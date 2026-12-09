@@ -33,6 +33,9 @@ class MainActivity : ComponentActivity() {
             pendingScan = false
             if (granted.values.all { it }) vm.startScan()
             else vm.reportScanProblem(ScanProblem.PERMISSION_DENIED)
+        } else if (granted[Manifest.permission.BLUETOOTH_CONNECT] == false) {
+            // The start-up request was refused: the Ring tab explains how to fix it.
+            vm.reportScanProblem(ScanProblem.PERMISSION_DENIED)
         }
     }
 

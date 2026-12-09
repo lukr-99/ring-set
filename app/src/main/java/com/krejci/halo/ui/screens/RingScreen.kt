@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -141,7 +142,7 @@ private fun DeveloperLinkCard(vm: RingViewModel) {
     SectionLabel("Developer: ring link")
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().selectableGroup()) {
                 val labels = mapOf(DebugTransports.BLE to "Bluetooth", "fake" to "Fake ring", "bridge" to "PC bridge")
                 DebugTransports.MODES.forEachIndexed { i, mode ->
                     if (i > 0) Spacer(Modifier.size(8.dp))

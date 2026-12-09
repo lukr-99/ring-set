@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -129,7 +130,7 @@ private fun ScreenHost(
     screen: Screen, showAbout: Boolean, vm: RingViewModel, onExportShare: () -> Unit, onScan: () -> Unit,
     onOpenAbout: () -> Unit, onCloseAbout: () -> Unit, modifier: Modifier,
 ) {
-    val scroll = remember(screen, showAbout) { ScrollState(0) }
+    val scroll = rememberSaveable(screen, showAbout, saver = ScrollState.Saver) { ScrollState(0) }
     Box(modifier, contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = CONTENT_MAX_WIDTH).fillMaxWidth().verticalScroll(scroll)
@@ -164,7 +165,7 @@ private fun BottomNav(current: Screen, onSelect: (Screen) -> Unit) {
         shadowElevation = 12.dp,
     ) {
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 6.dp),
+            Modifier.selectableGroup().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             for (s in Screen.entries) NavItem(s, s == current) { onSelect(s) }
@@ -182,7 +183,7 @@ private fun SideRail(current: Screen, onSelect: (Screen) -> Unit) {
         tonalElevation = 3.dp,
     ) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 8.dp),
+            Modifier.selectableGroup().verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             for (s in Screen.entries) NavItem(s, s == current) { onSelect(s) }

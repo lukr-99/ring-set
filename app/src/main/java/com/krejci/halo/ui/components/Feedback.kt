@@ -63,7 +63,7 @@ fun ProblemCard(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.ErrorOutline, contentDescription = "Problem", tint = accent, modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
                 Text(
                     title, Modifier.padding(start = 10.dp).semantics { heading() },
                     style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold,

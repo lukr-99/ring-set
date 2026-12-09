@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -108,11 +109,11 @@ fun ActivityScreen(vm: RingViewModel) {
     Spacer(Modifier.height(16.dp))
     if (!active) {
         SectionLabel("Activity type")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (t in ActivityType.entries.take(3)) ChoiceChip(t.label, t == type, Modifier.weight(1f)) { type = t }
         }
         Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (t in ActivityType.entries.drop(3)) ChoiceChip(t.label, t == type, Modifier.weight(1f)) { type = t }
         }
         Spacer(Modifier.height(16.dp))
@@ -215,7 +216,7 @@ private fun MarkActivityDialog(onDismiss: () -> Unit, onConfirm: (Int) -> Unit) 
                 Text("Log an activity window without live monitoring. HR alerts stay quiet during it.",
                     fontSize = MaterialTheme.typography.bodyMedium.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (m in listOf(30, 60, 120)) ChoiceChip("${m}m", m == mins, Modifier.weight(1f)) { mins = m }
                 }
             }

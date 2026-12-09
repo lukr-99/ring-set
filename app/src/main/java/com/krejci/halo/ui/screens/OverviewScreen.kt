@@ -149,7 +149,7 @@ private fun WellnessDialog(score: ActivityScore, onDismiss: () -> Unit) {
                     fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
                 if (score.parts.isEmpty()) {
-                    Text("No data yet — sync the ring and fill in your profile.", fontSize = MaterialTheme.typography.bodyMedium.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("No data yet. Sync the ring and fill in your profile.", fontSize = MaterialTheme.typography.bodyMedium.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     for (p in score.parts) {
                         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {

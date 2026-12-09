@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import com.krejci.halo.ui.contentOn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,6 +41,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -56,10 +58,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.krejci.halo.data.MetricType
 import com.krejci.halo.data.Sex
+import com.krejci.halo.data.UserProfile
 import com.krejci.halo.domain.StatsEngine
 import com.krejci.halo.ui.Accent
 import com.krejci.halo.ui.RingViewModel
@@ -92,8 +94,29 @@ fun ProfileScreen(vm: RingViewModel, onOpenAbout: () -> Unit) {
     var lastSaved by remember { mutableStateOf(profile) }
     var savedTick by remember { mutableStateOf(0) }
     var showSaved by remember { mutableStateOf(false) }
+
+    /** The profile the fields describe, or null while a goal field is half-typed. */
+    fun draft(): UserProfile? {
+        val steps = goalSteps.toIntOrNull(); val sleepH = goalSleep.toFloatOrNull()
+        if (steps == null || sleepH == null || steps <= 0 || sleepH <= 0f) return null
+        return lastSaved.copy(
+            name = name.trim(), birthYear = birth.toIntOrNull() ?: 0, sex = sex,
+            heightCm = height.toIntOrNull() ?: 0, weightKg = weight.toIntOrNull() ?: 0,
+            restingHr = rhr.toIntOrNull() ?: 0, goalSteps = steps,
+            // Untouched field: keep the exact stored value (7h20m is 7.3333, the field shows 7.33).
+            goalSleepHours = if (goalSleep == hoursField(lastSaved.goalSleepHours)) lastSaved.goalSleepHours else sleepH,
+        )
+    }
+    fun pendingEdit(): UserProfile? = draft()?.takeIf { it != lastSaved }
+    fun flush(): Boolean {
+        val d = pendingEdit() ?: return false
+        lastSaved = d; vm.saveProfile(d); return true
+    }
+    // Leaving the tab inside the pause must not lose the last edit.
+    DisposableEffect(Unit) { onDispose { flush() } }
     LaunchedEffect(profile) {
-        if (profile != lastSaved) {
+        // Never load over an edit that is still waiting to be saved.
+        if (profile != lastSaved && pendingEdit() == null) {
             lastSaved = profile
             name = profile.name; sex = profile.sex
             birth = profile.birthYear.takeIf { it > 0 }?.toString() ?: ""
@@ -105,19 +128,7 @@ fun ProfileScreen(vm: RingViewModel, onOpenAbout: () -> Unit) {
     }
     LaunchedEffect(name, birth, sex, height, weight, rhr, goalSteps, goalSleep) {
         delay(600)
-        val steps = goalSteps.toIntOrNull(); val sleepH = goalSleep.toFloatOrNull()
-        // A half-typed goal is not saved; the last good value stays until the field is valid again.
-        if (steps == null || sleepH == null || steps <= 0 || sleepH <= 0f) return@LaunchedEffect
-        val draft = lastSaved.copy(
-            name = name.trim(), birthYear = birth.toIntOrNull() ?: 0, sex = sex,
-            heightCm = height.toIntOrNull() ?: 0, weightKg = weight.toIntOrNull() ?: 0,
-            restingHr = rhr.toIntOrNull() ?: 0, goalSteps = steps,
-            // Untouched field: keep the exact stored value (7h20m is 7.3333, the field shows 7.33).
-            goalSleepHours = if (goalSleep == hoursField(lastSaved.goalSleepHours)) lastSaved.goalSleepHours else sleepH,
-        )
-        if (draft != lastSaved) {
-            lastSaved = draft; vm.saveProfile(draft); savedTick++
-        }
+        if (flush()) savedTick++
     }
     LaunchedEffect(savedTick) {
         if (savedTick > 0) { showSaved = true; delay(2000); showSaved = false }
@@ -156,7 +167,7 @@ fun ProfileScreen(vm: RingViewModel, onOpenAbout: () -> Unit) {
                 NumField("Resting HR", rhr, Modifier.weight(1f)) { rhr = it.take(3) }
             }
             Text("Sex", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (s in Sex.entries) ChoiceChip(s.label, s == sex, Modifier.weight(1f)) { sex = s }
             }
         }
@@ -190,7 +201,7 @@ fun ProfileScreen(vm: RingViewModel, onOpenAbout: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Theme", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (m in ThemeMode.entries) ChoiceChip(m.label, m == vm.themeMode, Modifier.weight(1f)) { vm.updateThemeMode(m) }
             }
             Text("Accent", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
