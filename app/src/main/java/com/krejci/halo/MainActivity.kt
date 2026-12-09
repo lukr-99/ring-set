@@ -20,6 +20,7 @@ import com.krejci.halo.ble.DebugTransports
 import com.krejci.halo.ui.App
 import com.krejci.halo.ui.HaloTheme
 import com.krejci.halo.ui.RingViewModel
+import com.krejci.halo.ui.ScanProblem
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -31,6 +32,7 @@ class MainActivity : ComponentActivity() {
         if (pendingScan) {
             pendingScan = false
             if (granted.values.all { it }) vm.startScan()
+            else vm.reportScanProblem(ScanProblem.PERMISSION_DENIED)
         }
     }
 

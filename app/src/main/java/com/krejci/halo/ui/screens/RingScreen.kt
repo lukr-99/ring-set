@@ -1,5 +1,6 @@
 package com.krejci.halo.ui.screens
 
+import com.krejci.halo.ui.components.BluetoothProblems
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.heightIn
@@ -61,6 +62,7 @@ fun RingScreen(vm: RingViewModel, onScan: () -> Unit) {
             "at a time.")
 
     Spacer(Modifier.height(14.dp))
+    BluetoothProblems(vm, onScan = onScan, showNoRing = true)
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
         Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

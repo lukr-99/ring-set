@@ -1,5 +1,8 @@
 package com.krejci.halo.ui.screens
 
+import com.krejci.halo.ui.components.lastSyncedText
+import com.krejci.halo.ui.components.EmptyHint
+import com.krejci.halo.ui.components.BluetoothProblems
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.platform.testTag
@@ -61,15 +64,18 @@ fun DataScreen(vm: RingViewModel, onExportShare: () -> Unit) {
             "SpO₂, sleep, stress and HRV into the app and keeps CSV copies you can share or pull " +
             "off with pull-data.ps1.")
 
+    Spacer(Modifier.height(10.dp))
+    BluetoothProblems(vm)
+
+    val counts = MetricType.entries.map { m -> m to vm.count(m).collectAsStateWithLifecycle(0).value }
+    val sleepSegs by vm.sleepCount().collectAsStateWithLifecycle(0)
     SectionLabel("Stored")
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            for (m in MetricType.entries) {
-                val c by vm.count(m).collectAsStateWithLifecycle(0)
-                DataRow(m.label, "$c pts", metricColor(m))
-            }
-            val sc by vm.sleepCount().collectAsStateWithLifecycle(0)
-            DataRow("Sleep", "$sc segs", SleepColor)
+        if (counts.all { it.second == 0 } && sleepSegs == 0) {
+            EmptyHint("Nothing stored yet", "Put the ring on, keep it close, and tap Sync now. Readings show up here.")
+        } else Column(Modifier.padding(horizontal = 16.dp)) {
+            for ((m, c) in counts) DataRow(m.label, "$c pts", metricColor(m))
+            DataRow("Sleep", "$sleepSegs segs", SleepColor)
         }
     }
     Spacer(Modifier.height(14.dp))
@@ -85,7 +91,7 @@ fun DataScreen(vm: RingViewModel, onExportShare: () -> Unit) {
     }
     Spacer(Modifier.height(10.dp))
     Text(
-        if (vm.lastSync > 0L) "Last synced ${fmtSync(vm.lastSync)}" else "Not synced yet",
+        lastSyncedText(vm.lastSync),
         Modifier.fillMaxWidth(), fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
     )
 
@@ -203,7 +209,5 @@ private fun DataRow(name: String, value: String, color: Color) {
         Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodyMedium.fontSize)
     }
 }
-
-private fun fmtSync(ms: Long) = java.text.SimpleDateFormat("MMM d, HH:mm", java.util.Locale.US).format(java.util.Date(ms))
 
 private fun fmtStamp() = java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date())

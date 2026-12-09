@@ -1,5 +1,8 @@
 package com.krejci.halo.ui.screens
 
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.Icons
+import com.krejci.halo.ui.components.EmptyHint
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import com.krejci.halo.ui.status
@@ -129,6 +132,12 @@ fun ActivityScreen(vm: RingViewModel) {
         Toast.makeText(context, "Activity logged — alerts muted for ${mins}m", Toast.LENGTH_SHORT).show()
     }
 
+    if (history.isEmpty() && !active) {
+        SectionLabel("Recent sessions")
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(16.dp)) {
+            EmptyHint("No sessions yet", "Start a session above, or mark one you did without the ring. It shows up here.", icon = Icons.Rounded.FitnessCenter)
+        }
+    }
     if (history.isNotEmpty()) {
         SectionLabel("Recent sessions")
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(16.dp)) {

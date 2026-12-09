@@ -1,12 +1,16 @@
 package com.krejci.halo.ui.screens
 
+import kotlinx.coroutines.delay
+import com.krejci.halo.ui.status
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
 import com.krejci.halo.ui.contentOn
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,16 +77,52 @@ import kotlin.math.roundToInt
 @Composable
 fun ProfileScreen(vm: RingViewModel, onOpenAbout: () -> Unit) {
     val profile by vm.profile.collectAsStateWithLifecycle()
-    var name by remember(profile) { mutableStateOf(profile.name) }
-    var birth by remember(profile) { mutableStateOf(profile.birthYear.takeIf { it > 0 }?.toString() ?: "") }
-    var sex by remember(profile) { mutableStateOf(profile.sex) }
-    var height by remember(profile) { mutableStateOf(profile.heightCm.takeIf { it > 0 }?.toString() ?: "") }
-    var weight by remember(profile) { mutableStateOf(profile.weightKg.takeIf { it > 0 }?.toString() ?: "") }
-    var rhr by remember(profile) { mutableStateOf(profile.restingHr.takeIf { it > 0 }?.toString() ?: "") }
-    var goalSteps by remember(profile) { mutableStateOf(profile.goalSteps.toString()) }
-    var goalSleep by remember(profile) { mutableStateOf(fmtHours(profile.goalSleepHours).removeSuffix("h")) }
+    var name by remember { mutableStateOf(profile.name) }
+    var birth by remember { mutableStateOf(profile.birthYear.takeIf { it > 0 }?.toString() ?: "") }
+    var sex by remember { mutableStateOf(profile.sex) }
+    var height by remember { mutableStateOf(profile.heightCm.takeIf { it > 0 }?.toString() ?: "") }
+    var weight by remember { mutableStateOf(profile.weightKg.takeIf { it > 0 }?.toString() ?: "") }
+    var rhr by remember { mutableStateOf(profile.restingHr.takeIf { it > 0 }?.toString() ?: "") }
+    var goalSteps by remember { mutableStateOf(profile.goalSteps.toString()) }
+    var goalSleep by remember { mutableStateOf(hoursField(profile.goalSleepHours)) }
 
-    val context = LocalContext.current
+    // Every change is saved on its own after a short pause; there is no Save button. `lastSaved` is
+    // what this screen wrote last, so a change made elsewhere (a restore, the sleep goal dial) is
+    // told apart and loaded into the fields.
+    var lastSaved by remember { mutableStateOf(profile) }
+    var savedTick by remember { mutableStateOf(0) }
+    var showSaved by remember { mutableStateOf(false) }
+    LaunchedEffect(profile) {
+        if (profile != lastSaved) {
+            lastSaved = profile
+            name = profile.name; sex = profile.sex
+            birth = profile.birthYear.takeIf { it > 0 }?.toString() ?: ""
+            height = profile.heightCm.takeIf { it > 0 }?.toString() ?: ""
+            weight = profile.weightKg.takeIf { it > 0 }?.toString() ?: ""
+            rhr = profile.restingHr.takeIf { it > 0 }?.toString() ?: ""
+            goalSteps = profile.goalSteps.toString(); goalSleep = hoursField(profile.goalSleepHours)
+        }
+    }
+    LaunchedEffect(name, birth, sex, height, weight, rhr, goalSteps, goalSleep) {
+        delay(600)
+        val steps = goalSteps.toIntOrNull(); val sleepH = goalSleep.toFloatOrNull()
+        // A half-typed goal is not saved; the last good value stays until the field is valid again.
+        if (steps == null || sleepH == null || steps <= 0 || sleepH <= 0f) return@LaunchedEffect
+        val draft = lastSaved.copy(
+            name = name.trim(), birthYear = birth.toIntOrNull() ?: 0, sex = sex,
+            heightCm = height.toIntOrNull() ?: 0, weightKg = weight.toIntOrNull() ?: 0,
+            restingHr = rhr.toIntOrNull() ?: 0, goalSteps = steps,
+            // Untouched field: keep the exact stored value (7h20m is 7.3333, the field shows 7.33).
+            goalSleepHours = if (goalSleep == hoursField(lastSaved.goalSleepHours)) lastSaved.goalSleepHours else sleepH,
+        )
+        if (draft != lastSaved) {
+            lastSaved = draft; vm.saveProfile(draft); savedTick++
+        }
+    }
+    LaunchedEffect(savedTick) {
+        if (savedTick > 0) { showSaved = true; delay(2000); showSaved = false }
+    }
+
     val hr by vm.samples(MetricType.HR).collectAsStateWithLifecycle(emptyList())
     val calcRhr = remember(hr) { StatsEngine.restingHr(hr.map { it.value }) }
     var showMeasure by remember { mutableStateOf(false) }
@@ -93,7 +133,17 @@ fun ProfileScreen(vm: RingViewModel, onOpenAbout: () -> Unit) {
         "These values personalise your insights — age adjusts the HRV bands, resting HR and your " +
             "goals set the targets on the Overview tab. Stored only on your phone.")
 
-    Spacer(Modifier.height(14.dp))
+    // Fixed height, so the "Saved" tick appearing does not move the cards below it.
+    Row(Modifier.fillMaxWidth().height(28.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        if (showSaved) Row(
+            Modifier.testTag("profile_saved").semantics { liveRegion = LiveRegionMode.Polite },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.status.success, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Saved", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.status.success)
+        }
+    }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(name, { name = it.take(30) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Name") })
@@ -134,25 +184,6 @@ fun ProfileScreen(vm: RingViewModel, onOpenAbout: () -> Unit) {
         }
     }
 
-    Spacer(Modifier.height(16.dp))
-    Button(
-        onClick = {
-            vm.saveProfile(
-                profile.copy(
-                    name = name.trim(),
-                    birthYear = birth.toIntOrNull() ?: 0,
-                    sex = sex,
-                    heightCm = height.toIntOrNull() ?: 0,
-                    weightKg = weight.toIntOrNull() ?: 0,
-                    restingHr = rhr.toIntOrNull() ?: 0,
-                    goalSteps = goalSteps.toIntOrNull() ?: 8000,
-                    goalSleepHours = goalSleep.toFloatOrNull() ?: 8f,
-                )
-            )
-            Toast.makeText(context, "Profile saved ✓", Toast.LENGTH_SHORT).show()
-        },
-        modifier = Modifier.fillMaxWidth(),
-    ) { Text("Save profile") }
     Spacer(Modifier.height(6.dp))
 
     SectionLabel("Appearance")
@@ -354,7 +385,6 @@ private fun MeasureRestingDialog(vm: RingViewModel, onDismiss: () -> Unit, onRes
 
 private suspend fun delayOneSecond() = kotlinx.coroutines.delay(1000)
 
-private fun fmtHours(h: Float): String {
-    val hours = h.toInt(); val mins = ((h - hours) * 60).toInt()
-    return if (mins > 0) "${hours}h ${mins}m" else "${hours}h"
-}
+/** Hours as the number typed into the goal field: 8 or 7.5, never "7h 30m". */
+private fun hoursField(h: Float): String =
+    if (h % 1f == 0f) h.toInt().toString() else "%.2f".format(java.util.Locale.US, h).trimEnd('0').trimEnd('.')

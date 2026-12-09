@@ -1,5 +1,6 @@
 package com.krejci.halo.ui.screens
 
+import com.krejci.halo.ui.components.lastSyncedText
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.size
@@ -93,6 +94,8 @@ fun OverviewScreen(vm: RingViewModel) {
             "breakdown) blends steps (today), sleep (last night), resting HR and HRV (7-day). Each " +
             "insight is tagged with the window it covers. General guidance — not medical advice.")
 
+    Text(lastSyncedText(vm.lastSync), Modifier.testTag("last_synced"),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(10.dp))
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(22.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly) {

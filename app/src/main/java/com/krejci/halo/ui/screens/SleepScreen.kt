@@ -1,5 +1,8 @@
 package com.krejci.halo.ui.screens
 
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.Icons
+import com.krejci.halo.ui.components.EmptyHint
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
@@ -103,10 +106,8 @@ fun SleepScreen(vm: RingViewModel) {
     )
 
     if (nights.isEmpty()) {
-        Spacer(Modifier.height(40.dp))
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Text("Sync the ring on the Data tab after a night's sleep.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Spacer(Modifier.height(24.dp))
+        EmptyHint("No sleep yet", "Wear the ring overnight, then sync it on the Data tab in the morning.", icon = Icons.Rounded.Bedtime)
         return
     }
 
