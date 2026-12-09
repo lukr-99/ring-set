@@ -149,8 +149,8 @@ Its only gain would be alerts while the phone is out of range, shown only as an 
 - Brick risk is high: unknown R04 chip, unknown bootloader fallback, ring in a sealed
   resin shell. Low battery during OTA is another risk (the protocol has a low-battery
   status).
-- No recovery path is documented for the R04. If we ever try, use the **old ring
-  R04_1DCF** as the test device, never the new one.
+- No recovery path is documented for the R04. If we ever try, use the **old ring**
+  as the test device, never the new one.
 - Health data: an LED alert is not a medical device. Keep wording in the app as
   "notice", not "diagnosis".
 
@@ -161,7 +161,7 @@ Its only gain would be alerts while the phone is out of range, shown only as an 
    still (low steps). Use a high-priority notification with vibration, so a paired
    watch also buzzes.
 2. **Ring LED as a second signal (S).** On alert, send stock command `0x50` (find
-   device) to light the ring LED. First test it read-only style on R04_1DCF.
+   device) to light the ring LED. First test it read-only style on the old ring.
 3. **Read the R04 firmware and hardware version (S).** Store it in Halo so we know which
    firmware each ring runs. Needs the coordinator's OK while the phone holds the ring.
 4. **Only if still wanted: firmware study on the old ring (L).** Read atc1441's OTA
