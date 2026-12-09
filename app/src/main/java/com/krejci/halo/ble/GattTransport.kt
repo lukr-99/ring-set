@@ -10,15 +10,23 @@ import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.Context
+import android.bluetooth.BluetoothStatusCodes
 import android.os.Build
+import android.util.Log
 import java.util.UUID
 
 /**
  * The real ring over Android BLE GATT. This is the code that used to live inside [RingBle]:
  * connect, discover both services, enable notifications one descriptor at a time, then report
  * ready. Caller must hold BLUETOOTH_CONNECT.
+ *
+ * Writes go through a [GattWriteQueue]: Android refuses a write while the previous one is still
+ * running, so packets are sent one at a time and retried when the stack is busy.
  */
-class GattTransport(private val context: Context) : RingTransport {
+class GattTransport(
+    private val context: Context,
+    scheduler: RingScheduler = MainLooperScheduler(),
+) : RingTransport {
 
     override val name = "ble"
 
@@ -27,6 +35,10 @@ class GattTransport(private val context: Context) : RingTransport {
     private var v2WriteChar: BluetoothGattCharacteristic? = null
     private val cccdQueue = ArrayDeque<BluetoothGattDescriptor>()
     @Volatile private var listener: RingTransport.Listener? = null
+    private val writes = GattWriteQueue(scheduler, ::sendNow, onDropped = { channel, packet, reason ->
+        Log.w(TAG, "Dropped ${channel.name} write ${packet.joinToString(" ") { b -> "%02x".format(b) }}: $reason")
+        listener?.onWriteFailed(channel, reason)
+    })
 
     companion object {
         val SVC: UUID = UUID.fromString("6e40fff0-b5a3-f393-e0a9-e50e24dcca9e")
@@ -36,6 +48,7 @@ class GattTransport(private val context: Context) : RingTransport {
         val CMD_V2_UUID: UUID = UUID.fromString("de5bf72a-d711-4e47-af26-65e3012a5dc7")
         val NOTIFY_V2_UUID: UUID = UUID.fromString("de5bf729-d711-4e47-af26-65e3012a5dc7")
         private val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+        private const val TAG = "RingGatt"
     }
 
     private fun adapter(): BluetoothAdapter? =
@@ -49,32 +62,44 @@ class GattTransport(private val context: Context) : RingTransport {
     @SuppressLint("MissingPermission")
     override fun connect(address: String, listener: RingTransport.Listener) {
         this.listener = listener
+        writes.clear()
         val a = adapter() ?: throw IllegalStateException("No Bluetooth adapter")
         gatt = a.getRemoteDevice(address).connectGatt(context, false, cb, BluetoothDevice.TRANSPORT_LE)
     }
 
     @SuppressLint("MissingPermission")
     override fun disconnect() {
+        writes.clear()
         try { gatt?.disconnect(); gatt?.close() } catch (_: Exception) {}
         gatt = null; writeChar = null; v2WriteChar = null
     }
 
+    override fun write(channel: RingTransport.Channel, packet: ByteArray) = writes.enqueue(channel, packet)
+
+    /** One write call into the stack. The queue decides what to do with a refusal. */
     @SuppressLint("MissingPermission")
-    override fun write(channel: RingTransport.Channel, packet: ByteArray) {
-        val g = gatt ?: return
-        when (channel) {
-            RingTransport.Channel.COMMAND -> {
-                val ch = writeChar ?: return
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) g.writeCharacteristic(ch, packet, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)
-                else { @Suppress("DEPRECATION") run { ch.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE; ch.value = packet; g.writeCharacteristic(ch) } }
+    private fun sendNow(channel: RingTransport.Channel, packet: ByteArray): GattWriteQueue.Result {
+        val g = gatt ?: return GattWriteQueue.Result.FAILED
+        val ch = (if (channel == RingTransport.Channel.COMMAND) writeChar else v2WriteChar)
+            ?: return GattWriteQueue.Result.FAILED
+        val type = if (channel == RingTransport.Channel.COMMAND ||
+            (ch.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
+        ) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                when (g.writeCharacteristic(ch, packet, type)) {
+                    BluetoothStatusCodes.SUCCESS -> GattWriteQueue.Result.SENT
+                    BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY -> GattWriteQueue.Result.BUSY
+                    else -> GattWriteQueue.Result.FAILED
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                val ok = run { ch.writeType = type; ch.value = packet; g.writeCharacteristic(ch) }
+                // Before API 33 a refusal is only `false`, which is usually "busy".
+                if (ok) GattWriteQueue.Result.SENT else GattWriteQueue.Result.BUSY
             }
-            RingTransport.Channel.BIG_DATA -> {
-                val ch = v2WriteChar ?: return
-                val noResp = (ch.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
-                val type = if (noResp) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) g.writeCharacteristic(ch, packet, type)
-                else { @Suppress("DEPRECATION") run { ch.writeType = type; ch.value = packet; g.writeCharacteristic(ch) } }
-            }
+        } catch (e: SecurityException) {
+            GattWriteQueue.Result.FAILED
         }
     }
 
@@ -84,6 +109,7 @@ class GattTransport(private val context: Context) : RingTransport {
             when (ns) {
                 BluetoothProfile.STATE_CONNECTED -> { listener?.onLinkUp(); g.discoverServices() }
                 BluetoothProfile.STATE_DISCONNECTED -> {
+                    writes.clear()
                     writeChar = null; v2WriteChar = null
                     listener?.onDisconnected()
                     if (gatt === g) gatt = null
@@ -112,6 +138,10 @@ class GattTransport(private val context: Context) : RingTransport {
         }
 
         override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, s: Int) = writeNextCccd(g)
+        override fun onCharacteristicWrite(g: BluetoothGatt, ch: BluetoothGattCharacteristic, s: Int) {
+            if (s != BluetoothGatt.GATT_SUCCESS) Log.w(TAG, "Write to ${ch.uuid} finished with status $s")
+            writes.onWriteComplete()
+        }
         override fun onCharacteristicChanged(g: BluetoothGatt, ch: BluetoothGattCharacteristic, v: ByteArray) = route(ch.uuid, v.copyOf())
         @Deprecated("Deprecated in API 33")
         @Suppress("DEPRECATION")

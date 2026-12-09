@@ -78,6 +78,8 @@ class RingBle(
     private enum class Stage { HR, STEPS, SPO2, SLEEP, STRESS, HRV }
     private var stage = Stage.HR
     private var syncing = false
+    /** Packets the transport could not deliver during the current sync. */
+    private var syncWriteFailures = 0
     private var syncTimeout: Runnable? = null
     private var onSyncDone: ((SyncResult) -> Unit)? = null
     private val bigData = ByteArrayOutputStream()
@@ -210,6 +212,7 @@ class RingBle(
         syncStatus.value = "Syncing…"
         withRing {
             syncing = true; syncingState.value = true
+            syncWriteFailures = 0
             col.clear(); sleepCol.clear()
             for (m in MetricType.entries) col[m] = TreeMap()
             stage = Stage.HR
@@ -476,6 +479,13 @@ class RingBle(
         override fun onPacket(channel: RingTransport.Channel, data: ByteArray) {
             handler.post { if (channel == RingTransport.Channel.BIG_DATA) onBigData(data) else handleResponse(data) }
         }
+
+        override fun onWriteFailed(channel: RingTransport.Channel, reason: String) {
+            handler.post {
+                Log.w("RingBle", "Write on ${channel.name} not delivered: $reason")
+                if (syncing) syncWriteFailures++
+            }
+        }
     }
 
     // ---------- V1 responses ----------
@@ -704,7 +714,9 @@ class RingBle(
         }
         val sleep = sleepCol.map { SleepSegment(it.key, it.value[0], it.value[1]) }
         val result = SyncResult(samples, sleep, counts, sleep.size)
-        syncStatus.value = "Synced ✓  " + MetricType.entries.joinToString("·") { "${it.short} ${counts[it] ?: 0}" } + " · Sleep ${sleep.size}"
+        val summary = MetricType.entries.joinToString("·") { "${it.short} ${counts[it] ?: 0}" } + " · Sleep ${sleep.size}"
+        syncStatus.value = if (syncWriteFailures == 0) "Synced ✓  $summary"
+        else "Synced with errors: $syncWriteFailures request(s) not sent  $summary"
         // A sync can happen on a long-lived connection, so refresh the clock before resuming any
         // live stream that was paused for the data transfer.
         if (conn.value == Conn.CONNECTED) startClockSync("sync")

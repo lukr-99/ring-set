@@ -27,7 +27,10 @@ interface RingTransport {
     /** Drop the link. No more listener calls are made for this connection afterwards. */
     fun disconnect()
 
-    /** Send one packet. Writes are fire and forget, like BLE write-without-response. */
+    /**
+     * Send one packet. Packets reach the ring in the order they were written. A transport that
+     * cannot deliver one reports it through [Listener.onWriteFailed] instead of dropping it silently.
+     */
     fun write(channel: Channel, packet: ByteArray)
 
     /** The ring has two GATT services: 16-byte commands, and a "big data" channel for SpO2 and sleep. */
@@ -48,6 +51,9 @@ interface RingTransport {
 
         /** One notification from the ring. */
         fun onPacket(channel: Channel, data: ByteArray)
+
+        /** A written packet could not be delivered, for example after the stack stayed busy. */
+        fun onWriteFailed(channel: Channel, reason: String) {}
     }
 }
 
