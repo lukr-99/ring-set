@@ -5,6 +5,12 @@ All notable changes to Halo. Rename `[Unreleased]` to `[X.Y.Z]` (matching `versi
 
 ## [Unreleased]
 
+### Changed
+
+- New navigation with five tabs: Home, Stats, Sleep, Activity and Settings. The Data, Ring,
+  Control and You tabs are now sections of one Settings page, with jump chips on phones and a
+  section list on wide screens. Home shows a ring card with status, battery and Sync now.
+
 ### Added
 
 - Repository baseline from CodePrint: contributing and security guides, `docs/pitfalls.md`,

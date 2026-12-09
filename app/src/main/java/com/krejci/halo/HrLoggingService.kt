@@ -68,7 +68,7 @@ class HrLoggingService : Service() {
             .build()
         // Starting/refreshing a foreground service can throw (e.g. ForegroundServiceStartNotAllowed
         // if we were invoked from the background on Android 12+). Fail soft rather than crash — the
-        // user can retry from the Control tab's "Re-show notification" button once the app is open.
+        // user can retry from the "Re-show notification" button in Settings once the app is open.
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)

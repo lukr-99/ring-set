@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
 
 data class ScannedRing(val mac: String, val name: String, val rssi: Int)
 
-/** Why the last attempt to add a ring did not work. The Ring tab shows a card for each. */
+/** Why the last attempt to add a ring did not work. Home and Settings show a card for each. */
 enum class ScanProblem { PERMISSION_DENIED, BLUETOOTH_OFF, NO_RING }
 
 class RingViewModel(app: Application) : AndroidViewModel(app) {
