@@ -50,3 +50,36 @@ sheet (Drive, email, Files, etc.) — useful when the phone isn't tethered to th
   `source=ring` rows are missing, inspect `RingHrHistory` in logcat. History commands require a
   modulo-256 checksum and a timezone-less local-wall epoch, and this firmware returns five-minute
   HR slots. See [docs/RING_PROTOCOL.md](docs/RING_PROTOCOL.md).
+
+## Pitfalls
+
+- `docs/pitfalls.md` lists mistakes this repository already made. When something fails in a way you
+  did not expect, search it and CodePrint's `docs/pitfalls/` for the error text before debugging.
+  CodePrint usually sits beside this repository; find it by name if it does not.
+- When a bug took longer to find than to fix, came back, or came from a tool trap, add an entry in
+  the same commit as the fix.
+- If it could hit another repository, report it as a `pitfall` item on the CodePrint project in
+  GoalMaker. Do not edit CodePrint from this repository.
+- Before `installDebug` on a phone, read the install-signing pitfall: uninstalling wipes the health
+  history.
+
+## Tracking
+
+- This repository's board is its GoalMaker project QRingSet (key RS): `find_project` with this
+  folder.
+- Move an item to Doing when you start it. Put bugs and ideas you find but do not fix on the board.
+- A pull request lists its items as `GoalMaker: <item id>` lines. Items reach Done only when the work
+  is merged to `main`.
+- Coordinator notes and who works on what: `docs/agents/knowledge/conductor.md`.
+
+## CI with Kiln
+
+GitHub Actions minutes for private repositories are used up, so this repository has no
+`.github/workflows`. CI runs locally through Kiln (needs Docker Desktop):
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\Kiln\kiln.exe" run .kiln/workflows/ci.yml --repo .
+```
+
+It builds the debug APK, runs `testDebugUnitTest` and runs lint. Quote the Kiln run id in the pull
+request. See [CONTRIBUTING.md](CONTRIBUTING.md) for the commands without Docker.
