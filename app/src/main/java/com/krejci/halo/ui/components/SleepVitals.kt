@@ -82,7 +82,7 @@ fun SleepVitals(hr: List<Point>, spo2: List<Point>, hrColor: Color, spo2Color: C
         }
 
         // gridlines
-        val grid = Color.White.copy(alpha = 0.05f)
+        val grid = Color(axisArgb).copy(alpha = 0.12f)
         drawLine(grid, Offset(leftInset, plotTop), Offset(size.width - rightInset, plotTop), 1f)
         drawLine(grid, Offset(leftInset, plotBottom), Offset(size.width - rightInset, plotBottom), 1f)
 

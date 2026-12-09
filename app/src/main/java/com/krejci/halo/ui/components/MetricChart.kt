@@ -1,5 +1,6 @@
 package com.krejci.halo.ui.components
 
+import com.krejci.halo.ui.contentOn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -74,7 +75,7 @@ private fun DrawScope.series(
     fun py(v: Float) = plotBottom - (v - lo) / (hi - lo) * (plotBottom - plotTop)
 
     if (main) {
-        val grid = Color.White.copy(alpha = 0.06f)
+        val grid = Color(axisArgb).copy(alpha = 0.14f)
         val paint = android.graphics.Paint().apply { isAntiAlias = true; this.color = axisArgb; textSize = 22f }
         for (g in 0..3) {
             val gy = plotTop + g * (plotBottom - plotTop) / 3
@@ -142,7 +143,7 @@ private fun DrawScope.series(
         val mx = px(idx); val my = py(seg[idx].value)
         drawLine(Color(axisArgb).copy(alpha = 0.45f), Offset(mx, plotTop), Offset(mx, plotBottom), 1.5f)
         drawCircle(color, 5f, Offset(mx, my))
-        drawCircle(Color.White, 2f, Offset(mx, my))
+        drawCircle(contentOn(color), 2f, Offset(mx, my))
 
         val vStr = seg[idx].value.roundToInt().toString() + if (unit.isNotEmpty()) " $unit" else ""
         val tStr = SimpleDateFormat("HH:mm", Locale.US).format(Date(seg[idx].epoch * 1000))

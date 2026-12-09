@@ -1,5 +1,6 @@
 package com.krejci.halo.ui.screens
 
+import com.krejci.halo.ui.status
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -96,7 +97,7 @@ fun ControlScreen(vm: RingViewModel) {
         }
         Text("Stuck at 0 min / OFF, or a new interval won't take? This reconnects and re-applies " +
             "your interval (${vm.lastInterval} min) from scratch, then reads it back to confirm.",
-            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     BackgroundLoggingSection(vm)
@@ -110,7 +111,7 @@ fun ControlScreen(vm: RingViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Reconnect after setting", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                    Text("Makes a new interval stick", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Makes a new interval stick", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = vm.autoReconnect, onCheckedChange = { vm.updateAuto(it) })
             }
@@ -128,7 +129,7 @@ fun ControlScreen(vm: RingViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Heart-rate alerts", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                    Text("Notify on a spike or prolonged high HR with no activity logged", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Notify on a spike or prolonged high HR with no activity logged", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = vm.hrAlertsEnabled, onCheckedChange = { vm.setHrAlerts(it) })
             }
@@ -143,7 +144,7 @@ fun ControlScreen(vm: RingViewModel) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
                 Text("Checked after each sync. Mark an activity to mute alerts during exercise.",
-                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -180,12 +181,12 @@ private fun RingTimeSection(vm: RingViewModel) {
             Text("Automatic clock sync", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
             Text(
                 "The phone's local date and time are sent after every connection and completed data sync.",
-                fontSize = 12.sp,
+                fontSize = MaterialTheme.typography.bodySmall.fontSize,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 detail,
-                fontSize = 13.sp,
+                fontSize = MaterialTheme.typography.bodyMedium.fontSize,
                 fontWeight = FontWeight.Medium,
                 color = if (clock.state == ClockSyncState.FAILED) MaterialTheme.colorScheme.error
                 else MaterialTheme.colorScheme.onSurface,
@@ -200,7 +201,7 @@ private fun RingTimeSection(vm: RingViewModel) {
             Text(
                 "The ring has no read-clock command. This writes the current phone time and waits " +
                     "for the ring to confirm it accepted the command.",
-                fontSize = 11.sp,
+                fontSize = MaterialTheme.typography.labelSmall.fontSize,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -215,18 +216,18 @@ private fun StatusStrip(vm: RingViewModel) {
     val battery by vm.battery.collectAsStateWithLifecycle()
     val dot = when (conn) {
         Conn.CONNECTED -> MaterialTheme.colorScheme.primary
-        Conn.CONNECTING -> Color(0xFFFBBF24)
+        Conn.CONNECTING -> MaterialTheme.status.warning
         Conn.DISCONNECTED -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = CARD) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(9.dp).clip(CircleShape).background(dot))
             Spacer(Modifier.width(11.dp))
-            Text(status, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp,
+            Text(status, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.bodyMedium.fontSize,
                 fontWeight = FontWeight.Medium, maxLines = 2)
             battery?.let {
                 Spacer(Modifier.width(10.dp))
-                Text((if (it.charging) "⚡ " else "") + "${it.level}%", fontSize = 13.sp,
+                Text((if (it.charging) "⚡ " else "") + "${it.level}%", fontSize = MaterialTheme.typography.bodyMedium.fontSize,
                     fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -245,7 +246,7 @@ private fun CameraShutterSection(vm: RingViewModel) {
             Text("Shake or tap your ring to take a photo", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
             Text("Turn this on, open your camera, then shake or firmly tap the ring — Halo presses " +
                 "the shutter of whatever camera is open.",
-                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             // 1) accessibility permission
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -253,7 +254,7 @@ private fun CameraShutterSection(vm: RingViewModel) {
                     Text(if (a11y) "Accessibility service: on" else "Accessibility service: off",
                         fontWeight = FontWeight.SemiBold,
                         color = if (a11y) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                    Text("Lets Halo press the shutter in other apps", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Lets Halo press the shutter in other apps", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 OutlinedButton(onClick = { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
                     Text(if (a11y) "Settings" else "Enable")
@@ -264,7 +265,7 @@ private fun CameraShutterSection(vm: RingViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Camera gesture", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                    Text(if (camOn) "On — shake or tap the ring to shoot" else "Off", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (camOn) "On — shake or tap the ring to shoot" else "Off", fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = camOn, onCheckedChange = { vm.setCameraGesture(it) })
             }
@@ -281,7 +282,7 @@ private fun CameraShutterSection(vm: RingViewModel) {
             }
 
             if (!a11y) Text("Turn on the accessibility service first, or the shutter tap won't work.",
-                fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.error)
         }
     }
 }
@@ -310,7 +311,7 @@ private fun BackgroundLoggingSection(vm: RingViewModel) {
                     Text("Continuous HR logging", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                     Text("Streams the sensor while the app runs and saves a reading every minute " +
                         "(uses more battery). Bypasses the ring's unreliable HR log.",
-                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = logging, onCheckedChange = { vm.setPassiveHr(it) })
             }
@@ -326,7 +327,7 @@ private fun BackgroundLoggingSection(vm: RingViewModel) {
                         logging -> "Logging on, but the keep-alive isn't running"
                         else -> "Keep-alive off"
                     },
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium,
+                    fontSize = MaterialTheme.typography.bodyMedium.fontSize, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium,
                 )
             }
 
@@ -337,7 +338,7 @@ private fun BackgroundLoggingSection(vm: RingViewModel) {
                         fontWeight = FontWeight.SemiBold,
                         color = if (ignoringBattery) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                     Text("If Android keeps killing the logger in the background, exempt Halo so it can keep running.",
-                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        fontSize = MaterialTheme.typography.bodySmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 OutlinedButton(onClick = { openBatterySettings(ctx) }, enabled = !ignoringBattery) {
                     Text(if (ignoringBattery) "Done" else "Fix")
@@ -348,7 +349,7 @@ private fun BackgroundLoggingSection(vm: RingViewModel) {
                 Text("Re-show notification")
             }
             Text("Lost the keep-alive notification? This brings it back and restarts the logger.",
-                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -376,7 +377,7 @@ private fun Preset(min: Int, selected: Boolean, modifier: Modifier, onClick: () 
             .clickable(onClick = onClick).padding(vertical = 15.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("$min min", fontWeight = FontWeight.Bold, fontSize = 16.sp,
+        Text("$min min", fontWeight = FontWeight.Bold, fontSize = MaterialTheme.typography.bodyLarge.fontSize,
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
     }
 }

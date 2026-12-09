@@ -33,9 +33,9 @@ fun ScreenHeader(title: String, subtitle: String, info: String) {
     var show by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f).padding(top = 4.dp)) {
-            Text(title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
+            Text(title, fontSize = MaterialTheme.typography.headlineMedium.fontSize, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
             if (subtitle.isNotBlank())
-                Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodyMedium.fontSize)
         }
         IconButton(onClick = { show = true }) {
             Icon(Icons.Rounded.Visibility, "About this screen",

@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun SectionLabel(text: String) =
     Text(
-        text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+        text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize, fontWeight = FontWeight.Bold,
         letterSpacing = 1.4.sp, modifier = Modifier.padding(top = 22.dp, bottom = 8.dp, start = 2.dp),
     )
 
@@ -41,7 +41,7 @@ fun ChoiceChip(label: String, selected: Boolean, modifier: Modifier = Modifier, 
     ) {
         Text(
             label, color = if (selected) c else MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.Center,
+            fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.Center,
         )
     }
 }
@@ -66,7 +66,7 @@ fun SegmentedTabs(options: List<String>, selected: Int, modifier: Modifier = Mod
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    label, fontSize = 12.sp, maxLines = 1,
+                    label, fontSize = MaterialTheme.typography.bodySmall.fontSize, maxLines = 1,
                     color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                 )

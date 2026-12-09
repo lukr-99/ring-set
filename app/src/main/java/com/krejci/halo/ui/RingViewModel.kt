@@ -104,7 +104,7 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     // ---- appearance (theme mode + accent) ----
-    var themeMode by mutableStateOf(ThemeMode.from(prefs.getString("theme_mode", null)))
+    var themeMode by mutableStateOf(ThemeMode.fromName(prefs.getString("theme_mode", null)))
         private set
     var accent by mutableStateOf(Accent.from(prefs.getString("accent", null)))
         private set
