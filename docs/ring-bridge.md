@@ -12,7 +12,7 @@ Release builds always use real BLE. None of this code ships in them.
 ```
  emulator                          this PC                         ring
 ┌──────────────┐  TCP 10.0.2.2:7880 ┌───────────────┐   BLE (bleak)  ┌──────────┐
-│ Halo (debug) │◀──────────────────▶│  bridge.py    │◀──────────────▶│ R04_EBDF │
+│ Halo (debug) │◀──────────────────▶│  bridge.py    │◀──────────────▶│ R04_XXXX │
 │ RingBle      │   frames below     │  or --fake    │                └──────────┘
 └──────────────┘                    └───────────────┘
 ```
@@ -70,11 +70,11 @@ bleak) and passes all arguments to `bridge.py`.
 ```
 
 ```powershell
-.\tools\ring-bridge\run.ps1 --name R04_EBDF
+.\tools\ring-bridge\run.ps1 --name R04_XXXX
 ```
 
 ```powershell
-.\tools\ring-bridge\run.ps1 --address 3D:DA:3F:AC:1D:CF -v
+.\tools\ring-bridge\run.ps1 --address AA:BB:CC:DD:EE:FF -v
 ```
 
 ```powershell
@@ -84,8 +84,8 @@ bleak) and passes all arguments to `bridge.py`.
 | Option | Meaning |
 |---|---|
 | `--fake` | Serve a simulated ring. No Bluetooth needed. |
-| `--name NAME` | Find the ring by its BLE name, for example `R04_EBDF` (the new ring). |
-| `--address ADDR` | Connect by address, for example `3D:DA:3F:AC:1D:CF` (the old ring `R04_1DCF`). |
+| `--name NAME` | Find the ring by its BLE name, for example `R04_XXXX`. |
+| `--address ADDR` | Connect by address, for example `AA:BB:CC:DD:EE:FF`. |
 | (none of the three) | Use the address the app sends, that is the app's active ring. |
 | `--port N` | TCP port, default 7880. |
 | `--bind ADDR` | Listen address, default `127.0.0.1`. The emulator reaches it as 10.0.2.2. |

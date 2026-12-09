@@ -526,8 +526,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Relay the Halo app in the emulator to a Colmi ring over this PC's Bluetooth")
     who = ap.add_mutually_exclusive_group()
     who.add_argument("--fake", action="store_true", help="serve a simulated ring (no Bluetooth needed)")
-    who.add_argument("--address", help="ring BLE address, for example 3D:DA:3F:AC:1D:CF")
-    who.add_argument("--name", help="ring BLE name, for example R04_EBDF")
+    who.add_argument("--address", help="ring BLE address, for example AA:BB:CC:DD:EE:FF")
+    who.add_argument("--name", help="ring BLE name, for example R04_XXXX")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"TCP port (default {DEFAULT_PORT})")
     ap.add_argument("--bind", default="127.0.0.1",
                     help="address to listen on (default 127.0.0.1, which the emulator reaches as 10.0.2.2)")
