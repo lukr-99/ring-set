@@ -16,6 +16,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import com.krejci.halo.ble.DebugTransports
 import com.krejci.halo.ui.App
 import com.krejci.halo.ui.HaloTheme
 import com.krejci.halo.ui.RingViewModel
@@ -35,6 +36,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Debug builds only: launch extras can pick the fake ring or the PC bridge. Must run before
+        // the ViewModel (and its ring link) is created below.
+        if (savedInstanceState == null) DebugTransports.applyLaunchExtras(this, intent)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         hideSystemBars()
         ensureConnectPermission()
