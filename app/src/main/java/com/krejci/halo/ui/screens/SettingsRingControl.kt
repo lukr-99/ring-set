@@ -44,7 +44,12 @@ import android.provider.MediaStore
 import android.provider.Settings
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.krejci.halo.ble.ClockSyncState
+import com.krejci.halo.ui.RingAction
+import com.krejci.halo.ui.RingFeedback
 import com.krejci.halo.ui.RingViewModel
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.delay
 import com.krejci.halo.ui.components.lastSyncedText
 import androidx.compose.foundation.selection.selectableGroup
 import java.text.DateFormat
@@ -57,6 +62,7 @@ fun LoggingSection(vm: RingViewModel) {
     var custom by remember { mutableStateOf("") }
     val customMin = custom.toIntOrNull()
     val customOk = customMin != null && customMin in 1..255
+    val ringBusy = vm.actionProgress.collectAsStateWithLifecycle().value != null
 
     SettingRow("Logging interval", "Lower means more detail and more battery use")
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -75,17 +81,35 @@ fun LoggingSection(vm: RingViewModel) {
                 label = { Text("Custom (1 to 255 min)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
-            Button(modifier = Modifier.testTag("interval_set"), onClick = { if (customOk) { vm.setInterval(customMin!!); custom = "" } }, enabled = customOk) {
+            Button(modifier = Modifier.testTag("interval_set"), onClick = { if (customOk) { vm.setInterval(customMin!!); custom = "" } }, enabled = customOk && !ringBusy) {
                 Text("Set")
             }
         }
     }
-    BackgroundLogging(vm)
+    RingActionStatus(vm, setOf(RingAction.SET_INTERVAL))
+    SettingRow("Reconnect after setting", "Makes a new interval stick") {
+        Switch(checked = vm.autoReconnect, onCheckedChange = { vm.updateAuto(it) }, modifier = Modifier.testTag("switch_auto_reconnect"))
+    }
+    SettingRow("Continuous HR logging", "Saves a reading every minute while Halo runs. Uses more battery.") {
+        Switch(checked = vm.passiveHrEnabled, onCheckedChange = { vm.setPassiveHr(it) }, modifier = Modifier.testTag("switch_continuous_hr"))
+    }
 }
 
-/** Auto-sync, when the last sync ran, and the ring clock. */
+/** Sync now with its result, auto-sync, when the last sync ran, and the ring clock. */
 @Composable
 fun SyncSection(vm: RingViewModel) {
+    val syncing by vm.syncing.collectAsStateWithLifecycle()
+    val syncStatus by vm.syncStatus.collectAsStateWithLifecycle()
+    SettingRow(
+        "Sync now",
+        if (syncing) syncStatus.ifBlank { "Syncing…" } else syncStatus.ifBlank { "Reads what the ring has stored" },
+        Modifier.testTag("sync_result"),
+    ) {
+        Button(onClick = { vm.sync() }, enabled = !syncing, modifier = Modifier.testTag("sync_now_settings")) {
+            Text(if (syncing) "Syncing…" else "Sync now")
+        }
+    }
+    RingActionStatus(vm, setOf(RingAction.CLOCK))
     SettingRow("Auto-sync", "Pulls new data about every ${vm.lastInterval} min while the app is open") {
         Switch(checked = vm.autoSyncEnabled, onCheckedChange = { vm.setAutoSync(it) }, modifier = Modifier.testTag("switch_auto_sync"))
     }
@@ -115,30 +139,55 @@ private fun RingClock(vm: RingViewModel) {
             }
             "Confirmed by the ring $whenText, $why"
         }
-        ClockSyncState.FAILED -> "No confirmation received. Wake the ring and try again."
+        ClockSyncState.FAILED ->
+            "The ring did not confirm the time. It may be asleep, out of range or still linked to the QRing app. " +
+                "Wake it, close QRing and tap Set now again."
     }
-    SettingRow("Ring clock", detail, Modifier.padding(bottom = 8.dp)) {
-        OutlinedButton(onClick = { vm.checkAndSetTime() }, enabled = !busy && !syncing, modifier = Modifier.testTag("set_ring_time")) {
+    val failed = clock.state == ClockSyncState.FAILED
+    SettingRow(
+        "Ring clock", detail, Modifier.padding(bottom = 8.dp),
+        hintColor = if (failed) MaterialTheme.colorScheme.error else Color.Unspecified,
+    ) {
+        OutlinedButton(onClick = { vm.checkAndSetTime() }, enabled = !busy && !syncing && vm.actionProgress.collectAsStateWithLifecycle().value == null, modifier = Modifier.testTag("set_ring_time")) {
             Text(if (busy) "Setting…" else "Set now")
         }
     }
 }
 
-/** Heart-rate alerts and their spike threshold. */
+/** The keep-alive notification and battery use, then heart-rate alerts and their spike threshold. */
 @Composable
-fun AlertsSection(vm: RingViewModel) {
+fun NotificationsSection(vm: RingViewModel) {
+    SubHeading("Keep-alive notification")
+    KeepAlive(vm)
+    SubHeading("Health alerts")
+    AlertsSection(vm)
+}
+
+@Composable
+private fun AlertsSection(vm: RingViewModel) {
     SettingRow("Heart-rate alerts", "A spike, or a long high heart rate with no activity logged") {
         Switch(checked = vm.hrAlertsEnabled, onCheckedChange = { vm.setHrAlerts(it) }, modifier = Modifier.testTag("switch_hr_alerts"))
     }
     if (vm.hrAlertsEnabled) {
         var thr by remember { mutableStateOf(vm.hrSpike.toString()) }
+        var lastNotified by remember { mutableStateOf(vm.hrSpike) }
+        // Saved a moment after typing stops, then confirmed once instead of on every digit.
+        LaunchedEffect(thr) {
+            val v = thr.toIntOrNull() ?: return@LaunchedEffect
+            if (v in 90..220) vm.updateHrSpike(v)
+            delay(900)
+            vm.updateHrSpike(v)
+            // Show what was really saved, so the field never disagrees with the message.
+            thr = vm.hrSpike.toString()
+            if (vm.hrSpike != lastNotified) { lastNotified = vm.hrSpike; vm.notify(RingFeedback.thresholdSaved(vm.hrSpike)) }
+        }
         OutlinedTextField(
             value = thr,
-            onValueChange = { thr = it.filter(Char::isDigit).take(3); thr.toIntOrNull()?.let { v -> vm.updateHrSpike(v) } },
+            onValueChange = { thr = it.filter(Char::isDigit).take(3) },
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
             singleLine = true,
             label = { Text("Spike threshold (bpm)") },
-            supportingText = { Text("Mark an activity to mute alerts during exercise.") },
+            supportingText = { Text("Allowed: 90 to 220. Mark an activity to mute alerts during exercise.") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
     }
@@ -181,7 +230,7 @@ fun CameraSection(vm: RingViewModel) {
  * bring the notification back if it was dismissed or the service was killed.
  */
 @Composable
-private fun BackgroundLogging(vm: RingViewModel) {
+private fun KeepAlive(vm: RingViewModel) {
     val ctx = LocalContext.current
     val serviceRunning by vm.loggingServiceRunning.collectAsStateWithLifecycle()
     val logging = vm.passiveHrEnabled
@@ -191,10 +240,6 @@ private fun BackgroundLogging(vm: RingViewModel) {
         (ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isIgnoringBatteryOptimizations(ctx.packageName) == true
     }
 
-    Spacer(Modifier.height(6.dp))
-    SettingRow("Continuous HR logging", "Saves a reading every minute while Halo runs. Uses more battery.") {
-        Switch(checked = logging, onCheckedChange = { vm.setPassiveHr(it) }, modifier = Modifier.testTag("switch_continuous_hr"))
-    }
     SettingRow(
         "Keep-alive",
         when {
@@ -215,7 +260,7 @@ private fun BackgroundLogging(vm: RingViewModel) {
         }
     }
     SettingRow("Re-show notification", "Brings the keep-alive back if you swiped it away", Modifier.padding(bottom = 8.dp)) {
-        OutlinedButton(onClick = { vm.restartLoggingService() }) { Text("Show") }
+        OutlinedButton(onClick = { vm.restartLoggingService() }, modifier = Modifier.testTag("reshow_notification")) { Text("Show") }
     }
 }
 

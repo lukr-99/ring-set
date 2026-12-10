@@ -1,6 +1,6 @@
-# Smallest useful journey: the app launches on Home, and the Settings tab opens with its sections.
+# Smallest useful journey: the app launches on Home, Settings opens as a category list, a category
+# opens its own page, and back returns to the list.
 # Elements are selected by Compose test tags exposed through testTagsAsResourceId (`id:`).
-# Ring is the third chip, so it is on screen at start even on a 360dp phone.
 appId: com.krejci.halo
 name: Launch smoke
 ---
@@ -14,8 +14,16 @@ name: Launch smoke
     id: "nav_settings"
 - assertVisible:
     id: "screen_settings"
-- tapOn:
-    id: "settings_jump_ring"
 - assertVisible:
-    id: "settings_section_ring"
+    id: "settings_cat_ring"
 - takeScreenshot: settings
+- tapOn:
+    id: "settings_cat_ring"
+- assertVisible:
+    id: "settings_page_ring"
+- assertVisible:
+    id: "ring_connection"
+- takeScreenshot: settings_ring
+- back
+- assertVisible:
+    id: "settings_cat_ring"

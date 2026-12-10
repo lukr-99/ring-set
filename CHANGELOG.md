@@ -7,9 +7,22 @@ All notable changes to Halo. Rename `[Unreleased]` to `[X.Y.Z]` (matching `versi
 
 ### Changed
 
-- New navigation with five tabs: Home, Stats, Sleep, Activity and Settings. The Data, Ring,
-  Control and You tabs are now sections of one Settings page, with jump chips on phones and a
-  section list on wide screens. Home shows a ring card with status, battery and Sync now.
+- New navigation with five tabs: Home, Stats, Sleep, Activity and Settings. Home shows a ring card
+  with status, battery and Sync now.
+- Settings is a short list of categories (You, Ring, Heart-rate logging, Notifications and
+  background, Sync, Camera shutter, Appearance, Your data, Updates, About). Each opens its own page
+  with a back arrow. On wide screens the list stays on the left and the page opens on the right.
+- The Ring page shows connection and battery. The Sync page has Sync now and its result. The
+  keep-alive notification and health alerts share the Notifications page.
+- Restore and backup show their own result next to their buttons.
+
+### Fixed
+
+- Ring actions show a result again, as a snackbar: interval set, Reset, Check, Reconnect, ring
+  clock, rename and switch ring, camera test, Re-show notification, backup, restore, export and
+  health alert changes. A failed action offers Retry. While an action runs, its page shows a
+  status line.
+- A failed ring clock is shown in the error colour again, with what to try.
 
 ### Added
 

@@ -32,7 +32,9 @@ import com.krejci.halo.data.WorkoutEntity
 import com.krejci.halo.domain.AlertEngine
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -79,6 +81,42 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
     /** Whether the accessibility service that taps the shutter is enabled. */
     val a11yConnected = CameraShutterService.connected
 
+    // ---- feedback: one-shot snackbar messages, and the line shown while a ring action runs ----
+    private val messages = Channel<UiMessage>(capacity = 16)
+    /** Final results for the snackbar. Each message is delivered once (not replayed after rotation). */
+    val events = messages.receiveAsFlow()
+    fun notify(message: UiMessage) { messages.trySend(message) }
+    fun notify(text: String) = notify(UiMessage(text))
+
+    /** The ring action that is waiting for an answer, and what to show for it while it runs. */
+    val actionProgress = MutableStateFlow<ActionProgress?>(null)
+    private var pendingTimeout: Job? = null
+    private val tracker = RingActionTracker(
+        emit = ::notify,
+        progress = { actionProgress.value = it },
+        onEnd = { pendingTimeout?.cancel(); pendingTimeout = null },
+    )
+
+    /**
+     * Runs a ring action and follows it to a result. Refused while another action is waiting. The
+     * values the call sets are checked at once, because an equal value is not announced again.
+     */
+    private fun ringAction(action: RingAction, call: () -> Unit) {
+        if (!tracker.begin(action, lastInterval)) return
+        pendingTimeout = viewModelScope.launch { delay(RingFeedback.TIMEOUT_MS); tracker.timeout() }
+        call()
+        tracker.recheck(ble.status.value, ble.clockSync.value.state)
+    }
+
+    /** Run a failed ring action again (the Retry button of a snackbar). */
+    fun retry(action: RingAction) = when (action) {
+        RingAction.SET_INTERVAL -> setInterval(lastInterval)
+        RingAction.RESET -> resetMeasurement()
+        RingAction.CHECK -> readInterval()
+        RingAction.RECONNECT -> reconnect()
+        RingAction.CLOCK -> checkAndSetTime()
+    }
+
     // ---- user profile ----
     private val profileStore = UserProfileStore(prefs)
     val profile = MutableStateFlow(profileStore.load())
@@ -87,6 +125,40 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
     // ---- backup / restore (full-fidelity JSON, survives uninstall/reinstall) ----
     private val backup = BackupService(app)
     suspend fun exportBackup(): String = backup.exportJson()
+    /** What the Back up and Restore rows say. Backup and restore run here, so leaving the page does not cancel them. */
+    val backupStatus = MutableStateFlow("")
+    val restoreStatus = MutableStateFlow("")
+    val dataBusy = MutableStateFlow(false)
+
+    fun backupTo(uri: android.net.Uri) {
+        if (dataBusy.value) return
+        dataBusy.value = true; backupStatus.value = "Backing up…"
+        viewModelScope.launch {
+            val ok = runCatching {
+                val json = exportBackup()
+                getApplication<Application>().contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
+                    ?: error("no stream")
+            }.isSuccess
+            backupStatus.value = if (ok) "Backed up. Keep this file safe." else "Backup failed."
+            dataBusy.value = false
+            notify(RingFeedback.backupResult(ok))
+        }
+    }
+
+    fun restoreFrom(uri: android.net.Uri) {
+        if (dataBusy.value) return
+        dataBusy.value = true; restoreStatus.value = "Restoring…"
+        viewModelScope.launch {
+            val records = runCatching {
+                val text = getApplication<Application>().contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("no stream")
+                importBackup(text).total
+            }.getOrNull()
+            restoreStatus.value = if (records != null) "Restored $records records." else "Restore failed. Is it a Halo backup file?"
+            dataBusy.value = false
+            notify(RingFeedback.restoreResult(records))
+        }
+    }
     suspend fun importBackup(text: String): RestoreSummary {
         val summary = backup.importJson(text)
         profile.value = profileStore.load() // DB flows refresh themselves; profile is prefs-backed
@@ -119,7 +191,10 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var hrSpike by mutableStateOf(prefs.getInt("hr_spike", 120))
         private set
-    fun setHrAlerts(b: Boolean) { hrAlertsEnabled = b; prefs.edit().putBoolean("hr_alerts", b).apply() }
+    fun setHrAlerts(b: Boolean) {
+        hrAlertsEnabled = b; prefs.edit().putBoolean("hr_alerts", b).apply()
+        notify(RingFeedback.alertsToggled(b))
+    }
     fun updateHrSpike(v: Int) { hrSpike = v.coerceIn(90, 220); prefs.edit().putInt("hr_spike", hrSpike).apply() }
 
     // ---- continuous live-HR logging ----
@@ -147,7 +222,9 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
      * from the UI (foreground), where starting a foreground service is always allowed.
      */
     fun restartLoggingService() {
-        if (!passiveHrEnabled) setPassiveHr(true) else HrLoggingService.start(getApplication())
+        val was = passiveHrEnabled
+        if (!was) setPassiveHr(true) else HrLoggingService.start(getApplication())
+        notify(RingFeedback.keepAliveShown(was))
     }
     // Keeps the toggle in sync when the notification's "Stop" turns logging off from outside the UI.
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -243,6 +320,7 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Fire a shutter tap after a short delay — used by the "Test" button once the camera is open. */
     fun testCameraShutter() {
+        notify(RingFeedback.cameraTestSent(a11yConnected.value))
         viewModelScope.launch { delay(2500); CameraShutterService.instance?.triggerShutter() }
     }
 
@@ -275,6 +353,9 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+        // The ring answers an action through its status text (and, for the clock, its clock state).
+        viewModelScope.launch { ble.status.collect { tracker.onStatus(it) } }
+        viewModelScope.launch { ble.clockSync.collect { tracker.onClock(it.state) } }
         // A sync needs the connection to itself, so pause the shared stream while one runs and
         // resume it right after.
         viewModelScope.launch { syncing.collect { reconcileStream() } }
@@ -290,18 +371,19 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
     fun updateAuto(b: Boolean) { autoReconnect = b; prefs.edit().putBoolean("auto_reconnect", b).apply() }
 
     fun setInterval(min: Int) {
+        if (tracker.pending != null) { notify(RingFeedback.BUSY); return }
         lastInterval = min; prefs.edit().putInt("last_interval", min).apply()
-        ble.setInterval(min, autoReconnect)
+        ringAction(RingAction.SET_INTERVAL) { ble.setInterval(min, autoReconnect) }
     }
 
     /** Reconnect, then immediately pull the latest data (a reconnect almost always means "catch me up"). */
-    fun reconnect() = ble.reconnect(lastInterval.takeIf { it in 1..255 }) { sync() }
+    fun reconnect() = ringAction(RingAction.RECONNECT) { ble.reconnect(lastInterval.takeIf { it in 1..255 }) { sync() } }
 
     /** Escape hatch for a ring stuck at 0 min / OFF: reconnect, re-arm the interval, read it back. */
-    fun resetMeasurement() = ble.resetInterval(lastInterval.takeIf { it in 1..255 } ?: 5)
-    fun readInterval() = ble.readInterval()
+    fun resetMeasurement() = ringAction(RingAction.RESET) { ble.resetInterval(lastInterval.takeIf { it in 1..255 } ?: 5) }
+    fun readInterval() = ringAction(RingAction.CHECK) { ble.readInterval() }
     fun readBattery() = ble.readBattery()
-    fun checkAndSetTime() = ble.checkAndSetTime()
+    fun checkAndSetTime() = ringAction(RingAction.CLOCK) { ble.checkAndSetTime() }
 
     fun sync() = ble.sync { result ->
         viewModelScope.launch {
@@ -341,10 +423,11 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString("active_mac", mac).apply()
         ble.disconnect(); ble.mac = mac
         viewModelScope.launch { repo.rememberRing(mac, name) }
+        notify(RingFeedback.ringSwitched())
     }
 
     fun renameRing(mac: String, name: String) {
-        viewModelScope.launch { repo.rememberRing(mac, name) }
+        viewModelScope.launch { repo.rememberRing(mac, name); notify(RingFeedback.ringRenamed()) }
     }
 
     // ---- live HR (also used by resting-HR measurement, no workout) ----

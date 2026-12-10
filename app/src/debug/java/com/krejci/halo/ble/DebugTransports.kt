@@ -11,7 +11,7 @@ import com.krejci.halo.ble.debug.TcpBridgeTransport
  * Debug build: picks the ring link. The release build has a stub with the same API that always
  * uses real BLE, so none of this code ships.
  *
- * Choose the link in the Ring tab ("Developer: ring link") or with launch extras, which is what
+ * Choose the link in Settings → Developer ("Ring link") or with launch extras, which is what
  * adb and Maestro use:
  *
  *     adb shell am start -S -n com.krejci.halo/.MainActivity --es ring_transport fake

@@ -1,6 +1,5 @@
 package com.krejci.halo.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -31,10 +30,21 @@ import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,7 +62,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.krejci.halo.ui.screens.AboutScreen
 import com.krejci.halo.ui.screens.ActivityScreen
 import com.krejci.halo.ui.screens.OverviewScreen
 import com.krejci.halo.ui.screens.SettingsScreen
@@ -82,13 +91,44 @@ internal val CONTENT_MAX_WIDTH = 760.dp
 @Composable
 fun App(vm: RingViewModel, onExportShare: () -> Unit, onScan: () -> Unit) {
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
-    var showAbout by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = showAbout) { showAbout = false }
+    // The open Settings page lives here, so it survives rotation and tab hops.
+    var settingsPage by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
+    val settingsList = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     val wide = LocalConfiguration.current.screenWidthDp >= RAIL_MIN_WIDTH_DP
-    val select = { s: Screen -> screen = s; showAbout = false }
+    // Tapping the Settings tab again goes back to the list.
+    val select = { s: Screen -> if (s == screen && s == Screen.SETTINGS) settingsPage = null; screen = s }
+
+    val snackbar = remember { SnackbarHostState() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(vm, snackbar, lifecycle) {
+        // Only while the app is on screen; messages wait in the channel otherwise.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // One at a time: the next message is taken after the previous one has finished showing.
+            vm.events.collect { m ->
+                var shown = false
+                try {
+                    val result = snackbar.showSnackbar(
+                        m.text, actionLabel = if (m.retry != null) "Retry" else null,
+                        withDismissAction = m.retry == null,
+                        duration = if (m.retry != null) SnackbarDuration.Long else SnackbarDuration.Short,
+                    )
+                    shown = true
+                    if (result == SnackbarResult.ActionPerformed) m.retry?.let(vm::retry)
+                } finally {
+                    // Stopped or rotated before it finished: put it back so it is not lost.
+                    if (!shown) vm.notify(m)
+                }
+            }
+        }
+    }
 
     val content: @Composable (Modifier) -> Unit = { modifier ->
-        ScreenHost(screen, showAbout, vm, onExportShare, onScan, { showAbout = true }, { showAbout = false }, modifier)
+        Box(modifier) {
+            ScreenHost(screen, vm, settingsPage, { settingsPage = it }, settingsList, onExportShare, onScan, Modifier.fillMaxSize())
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(horizontal = 8.dp, vertical = 8.dp)) {
+                Snackbar(it, Modifier.testTag("snackbar"))
+            }
+        }
     }
     Box(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
@@ -110,27 +150,24 @@ fun App(vm: RingViewModel, onExportShare: () -> Unit, onScan: () -> Unit) {
     }
 }
 
-/** The scrolling, centered page for the current tab. */
+/** The scrolling, centered page for the current tab. Settings lays itself out (list and pages). */
 @Composable
 private fun ScreenHost(
-    screen: Screen, showAbout: Boolean, vm: RingViewModel, onExportShare: () -> Unit, onScan: () -> Unit,
-    onOpenAbout: () -> Unit, onCloseAbout: () -> Unit, modifier: Modifier,
+    screen: Screen, vm: RingViewModel, settingsPage: SettingsCategory?, onSettingsPage: (SettingsCategory?) -> Unit,
+    settingsList: ScrollState, onExportShare: () -> Unit, onScan: () -> Unit, modifier: Modifier,
 ) {
-    // Held here, not in SettingsScreen, so the page keeps its place while About is open.
-    val settingsScroll = rememberSaveable(screen, saver = ScrollState.Saver) { ScrollState(0) }
-    if (screen == Screen.SETTINGS && !showAbout) {
-        // Settings scrolls on its own, under a jump row that stays put.
-        Box(modifier) { SettingsScreen(vm, settingsScroll, onExportShare, onScan, onOpenAbout) }
+    if (screen == Screen.SETTINGS) {
+        Box(modifier) { SettingsScreen(vm, settingsPage, onSettingsPage, settingsList, onExportShare, onScan) }
         return
     }
-    val scroll = rememberSaveable(screen, showAbout, saver = ScrollState.Saver) { ScrollState(0) }
+    val scroll = rememberSaveable(screen, saver = ScrollState.Saver) { ScrollState(0) }
     Box(modifier, contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = CONTENT_MAX_WIDTH).fillMaxWidth().verticalScroll(scroll)
-                .testTag(if (showAbout) "screen_about" else "screen_${screen.tag}")
+                .testTag("screen_${screen.tag}")
                 .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 16.dp),
         ) {
-            if (showAbout) AboutScreen(onCloseAbout) else when (screen) {
+            when (screen) {
                 Screen.HOME -> OverviewScreen(vm)
                 Screen.STATS -> StatsScreen(vm)
                 Screen.SLEEP -> SleepScreen(vm)

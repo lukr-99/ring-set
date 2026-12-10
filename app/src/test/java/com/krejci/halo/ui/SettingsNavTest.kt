@@ -1,7 +1,9 @@
 package com.krejci.halo.ui
 
+import com.krejci.halo.ble.Conn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,68 +15,84 @@ class SettingsNavTest {
     }
 
     @Test
-    fun developerSectionOnlyInDebugBuilds() {
-        assertFalse(SettingsSection.DEVELOPER in SettingsNav.sections(developer = false))
-        assertEquals(SettingsSection.DEVELOPER, SettingsNav.sections(developer = true).last())
+    fun developerCategoryOnlyInDebugBuilds() {
+        assertFalse(SettingsCategory.DEVELOPER in SettingsNav.categories(developer = false))
+        assertEquals(SettingsCategory.DEVELOPER, SettingsNav.categories(developer = true).last())
     }
 
     @Test
-    fun sectionsFollowTheMockupOrder() {
+    fun categoriesInListOrder() {
         assertEquals(
-            listOf("you", "appearance", "ring", "logging", "sync", "alerts", "camera", "data", "updates", "about"),
-            SettingsNav.sections(developer = false).map { it.tag },
+            listOf("you", "ring", "logging", "notifications", "sync", "camera", "appearance", "data", "updates", "about"),
+            SettingsNav.categories(developer = false).map { it.tag },
         )
     }
 
     @Test
-    fun jumpRowNeedsFourSections() {
-        val all = SettingsNav.sections(developer = false)
-        assertTrue(SettingsNav.showJump(all))
-        assertFalse(SettingsNav.showJump(all.take(3)))
-        assertTrue(SettingsNav.showJump(all.take(4)))
+    fun phoneShowsTheListUntilAPageIsOpen() {
+        val all = SettingsNav.categories(false)
+        assertNull(SettingsNav.shownPage(null, wide = false, categories = all))
+        assertEquals(SettingsCategory.RING, SettingsNav.shownPage(SettingsCategory.RING, wide = false, categories = all))
     }
 
     @Test
-    fun scrollSpyPicksTheLastSectionAboveTheTop() {
-        val tops = listOf(0, 500, 900, 1400)
-        assertEquals(0, SettingsNav.currentIndex(tops, scroll = 0, slack = 40))
-        assertEquals(0, SettingsNav.currentIndex(tops, scroll = 400, slack = 40))
-        assertEquals(1, SettingsNav.currentIndex(tops, scroll = 470, slack = 40))
-        assertEquals(2, SettingsNav.currentIndex(tops, scroll = 900, slack = 40))
-        assertEquals(3, SettingsNav.currentIndex(tops, scroll = 2000, slack = 40))
+    fun wideScreenAlwaysShowsAPage() {
+        val all = SettingsNav.categories(false)
+        assertEquals(SettingsCategory.YOU, SettingsNav.shownPage(null, wide = true, categories = all))
+        assertEquals(SettingsCategory.SYNC, SettingsNav.shownPage(SettingsCategory.SYNC, wide = true, categories = all))
     }
 
     @Test
-    fun scrollSpyAtTheEndPicksTheLastSection() {
-        val tops = listOf(0, 500, 900, 1400)
-        assertEquals(3, SettingsNav.currentIndex(tops, scroll = 1100, slack = 40, atEnd = true))
+    fun aMissingCategoryFallsBack() {
+        // A saved Developer page in a build without it.
+        val all = SettingsNav.categories(false)
+        assertNull(SettingsNav.shownPage(SettingsCategory.DEVELOPER, wide = false, categories = all))
+        assertEquals(SettingsCategory.YOU, SettingsNav.shownPage(SettingsCategory.DEVELOPER, wide = true, categories = all))
     }
 
     @Test
-    fun scrollSpyIgnoresSectionsNotMeasuredYet() {
-        val tops = listOf(0, 500, Int.MAX_VALUE)
-        assertEquals(1, SettingsNav.currentIndex(tops, scroll = 600, slack = 0))
-        assertEquals(0, SettingsNav.currentIndex(emptyList(), scroll = 600, slack = 0))
+    fun backClosesAPageOnlyOnNarrowScreens() {
+        assertTrue(SettingsNav.backCloses(SettingsCategory.RING, wide = false))
+        assertFalse(SettingsNav.backCloses(null, wide = false))
+        assertFalse(SettingsNav.backCloses(SettingsCategory.RING, wide = true))
     }
 
     @Test
-    fun tappedSectionStaysCurrentWhileTheJumpMoves() {
-        val tops = listOf(0, 500, 900, 1400)
-        // Jump to section 1 still moving: the scroll is somewhere in section 0.
-        assertEquals(1, SettingsNav.currentIndex(tops, scroll = 100, slack = 40, pinned = 1, pinnedScroll = null))
+    fun everyCategoryHasATitleAndDescription() {
+        for (c in SettingsCategory.entries) {
+            assertTrue(c.title.isNotBlank())
+            assertTrue(c.description.isNotBlank())
+        }
     }
 
     @Test
-    fun tappedShortSectionAtTheBottomStaysCurrentUntilTheReaderScrolls() {
-        val tops = listOf(0, 500, 900, 1400)
-        // Section 2 was tapped, but the page stops at 1100 where section 3 would win as "at end".
-        assertEquals(2, SettingsNav.currentIndex(tops, scroll = 1100, slack = 40, atEnd = true, pinned = 2, pinnedScroll = 1100))
-        // The reader scrolls: the normal rules take over again.
-        assertEquals(1, SettingsNav.currentIndex(tops, scroll = 700, slack = 40, pinned = 2, pinnedScroll = 1100))
+    fun loggingSummaryNamesIntervalAndContinuous() {
+        val s = SettingsSummaryInput(intervalMin = 5, continuousOn = true)
+        assertEquals("5 min, continuous on", SettingsNav.summary(SettingsCategory.LOGGING, s))
+        assertEquals("30 min, continuous off", SettingsNav.summary(SettingsCategory.LOGGING, s.copy(intervalMin = 30, continuousOn = false)))
     }
 
     @Test
-    fun pinOutsideTheListIsIgnored() {
-        assertEquals(0, SettingsNav.currentIndex(listOf(0, 500), scroll = 0, slack = 0, pinned = 5, pinnedScroll = 0))
+    fun ringSummaryNamesTheRingAndItsState() {
+        val s = SettingsSummaryInput(ringName = "My ring", conn = Conn.CONNECTED)
+        assertEquals("My ring, connected", SettingsNav.summary(SettingsCategory.RING, s))
+        assertEquals("My ring, not connected", SettingsNav.summary(SettingsCategory.RING, s.copy(conn = Conn.DISCONNECTED)))
+        assertEquals("No ring yet", SettingsNav.summary(SettingsCategory.RING, SettingsSummaryInput()))
+    }
+
+    @Test
+    fun otherSummaries() {
+        val s = SettingsSummaryInput(
+            goalSteps = 8000, goalSleepHours = 8f, keepAliveRunning = true, alertsOn = false, autoSync = true,
+            lastSynced = "last synced Dec 9, 12:30", cameraGestureOn = false, theme = "Dark", accent = "Cyan", version = "2.3",
+        )
+        assertEquals("Goals: 8000 steps, 8 h sleep", SettingsNav.summary(SettingsCategory.YOU, s))
+        assertEquals("Goals: 8000 steps, 7.5 h sleep", SettingsNav.summary(SettingsCategory.YOU, s.copy(goalSleepHours = 7.5f)))
+        assertEquals("Keep-alive running, alerts off", SettingsNav.summary(SettingsCategory.NOTIFICATIONS, s))
+        assertEquals("Auto-sync on, last synced Dec 9, 12:30", SettingsNav.summary(SettingsCategory.SYNC, s))
+        assertEquals("Auto-sync off", SettingsNav.summary(SettingsCategory.SYNC, SettingsSummaryInput()))
+        assertEquals("Gesture off", SettingsNav.summary(SettingsCategory.CAMERA, s))
+        assertEquals("Dark, Cyan", SettingsNav.summary(SettingsCategory.APPEARANCE, s))
+        assertEquals("Halo v2.3", SettingsNav.summary(SettingsCategory.UPDATES, s))
     }
 }

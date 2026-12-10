@@ -1,17 +1,12 @@
 package com.krejci.halo.ui.screens
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -21,245 +16,239 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.krejci.halo.BuildConfig
 import com.krejci.halo.ble.DebugTransports
 import com.krejci.halo.ui.CONTENT_MAX_WIDTH
 import com.krejci.halo.ui.RingViewModel
+import com.krejci.halo.ui.SettingsCategory
 import com.krejci.halo.ui.SettingsNav
-import com.krejci.halo.ui.SettingsSection
+import com.krejci.halo.ui.SettingsSummaryInput
 import com.krejci.halo.ui.components.BluetoothProblems
 import com.krejci.halo.ui.components.ScreenHeader
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import com.krejci.halo.ui.components.lastSyncedText
+import com.krejci.halo.ui.components.ringLabel
 
-/** From this content width up, the jump chips become a section list on the left. */
-private val SECTION_LIST_MIN_WIDTH = 720.dp
-/** Top padding of the page; the section list uses it too, so both start on one line. */
-private val PAGE_TOP = 16.dp
-private val SECTION_LIST_WIDTH = 168.dp
+/** From this content width up the category list and the open page sit side by side. */
+private val LIST_DETAIL_MIN_WIDTH = 720.dp
+private val LIST_WIDTH = 300.dp
 private val CARD = RoundedCornerShape(18.dp)
 
+private fun icon(c: SettingsCategory): ImageVector = when (c) {
+    SettingsCategory.YOU -> Icons.Rounded.Person
+    SettingsCategory.RING -> Icons.Rounded.Watch
+    SettingsCategory.LOGGING -> Icons.Rounded.Favorite
+    SettingsCategory.NOTIFICATIONS -> Icons.Rounded.Notifications
+    SettingsCategory.SYNC -> Icons.Rounded.Sync
+    SettingsCategory.CAMERA -> Icons.Rounded.CameraAlt
+    SettingsCategory.APPEARANCE -> Icons.Rounded.Palette
+    SettingsCategory.DATA -> Icons.Rounded.Storage
+    SettingsCategory.UPDATES -> Icons.Rounded.SystemUpdate
+    SettingsCategory.ABOUT -> Icons.Rounded.Info
+    SettingsCategory.DEVELOPER -> Icons.Rounded.Code
+}
+
 /**
- * The Settings tab: everything that used to live on the Data, Ring, Control and You tabs, as one
- * scrolling page of section cards. Phones get a row of jump chips above the page; wide screens get
- * a section list on the left. Both follow the scroll and jump to a section on tap.
+ * The Settings tab. On a phone it is a short list of categories; a tap opens that category's own
+ * page, and system back returns to the list. On wide screens the list stays on the left and the
+ * chosen page fills the right. [open] and [listScroll] are held by the caller, so the open page
+ * survives a rotation and the list keeps its place when you come back from a page.
  */
 @Composable
 fun SettingsScreen(
-    vm: RingViewModel, scroll: ScrollState, onExportShare: () -> Unit, onScan: () -> Unit, onOpenAbout: () -> Unit,
+    vm: RingViewModel, open: SettingsCategory?, onOpen: (SettingsCategory?) -> Unit, listScroll: ScrollState,
+    onExportShare: () -> Unit, onScan: () -> Unit,
 ) {
-    val sections = remember { SettingsNav.sections(developer = DebugTransports.AVAILABLE) }
-    val scope = rememberCoroutineScope()
-    val tops = remember { mutableStateMapOf<SettingsSection, Int>() }
-    var highlighted by remember { mutableStateOf<SettingsSection?>(null) }
-    // The section last tapped in the jump row, and the offset its jump ended at (null while moving).
-    var pinned by remember { mutableStateOf<SettingsSection?>(null) }
-    var pinnedScroll by remember { mutableStateOf<Int?>(null) }
-    val slack = with(LocalDensity.current) { 48.dp.roundToPx() }
-    val current by remember {
-        derivedStateOf {
-            val known = sections.map { tops[it] ?: Int.MAX_VALUE }
-            val atEnd = scroll.maxValue > 0 && scroll.value >= scroll.maxValue
-            val pin = pinned?.let { sections.indexOf(it) }?.takeIf { it >= 0 }
-            sections[SettingsNav.currentIndex(known, scroll.value, slack, atEnd, pin, pinnedScroll)]
+    val categories = remember { SettingsNav.categories(developer = DebugTransports.AVAILABLE) }
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("screen_settings"), contentAlignment = Alignment.TopCenter) {
+        val wide = maxWidth >= LIST_DETAIL_MIN_WIDTH
+        BackHandler(enabled = SettingsNav.backCloses(open, wide)) { onOpen(null) }
+        val shown = SettingsNav.shownPage(open, wide, categories)
+        if (wide) {
+            Row(Modifier.widthIn(max = CONTENT_MAX_WIDTH + LIST_WIDTH).fillMaxSize()) {
+                CategoryList(vm, categories, shown, onOpen, listScroll, showProblems = false, Modifier.width(LIST_WIDTH).fillMaxHeight())
+                if (shown != null) SettingsPage(shown, vm, null, onExportShare, onScan, Modifier.weight(1f).fillMaxHeight())
+            }
+        } else {
+            Box(Modifier.widthIn(max = CONTENT_MAX_WIDTH).fillMaxSize()) {
+                if (shown == null) CategoryList(vm, categories, null, onOpen, listScroll, showProblems = true, Modifier.fillMaxSize())
+                else SettingsPage(shown, vm, { onOpen(null) }, onExportShare, onScan, Modifier.fillMaxSize())
+            }
         }
     }
-    val jumpTo: (SettingsSection) -> Unit = { s ->
-        scope.launch {
-            highlighted = s
-            pinned = s; pinnedScroll = null
-            // A drag during the jump cancels it; the pin then ends at the next scroll.
-            try { tops[s]?.let { scroll.animateScrollTo(it) } } finally { pinnedScroll = scroll.value }
-        }
-    }
-    // Once the reader scrolls away from where a jump ended, the pin is gone for good.
-    LaunchedEffect(scroll) {
-        snapshotFlow { scroll.value }.collect { v ->
-            val at = pinnedScroll
-            if (pinned != null && at != null && v != at) { pinned = null; pinnedScroll = null }
-        }
-    }
-    LaunchedEffect(highlighted) {
-        if (highlighted != null) { delay(1200); highlighted = null }
-    }
+}
 
-    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val wide = maxWidth >= SECTION_LIST_MIN_WIDTH + SECTION_LIST_WIDTH
-        val jump = SettingsNav.showJump(sections)
-        val page: @Composable (Modifier) -> Unit = { modifier ->
-            Column(
-                modifier.verticalScroll(scroll).testTag("screen_settings")
-                    .padding(start = 18.dp, end = 18.dp, top = PAGE_TOP, bottom = 24.dp),
-            ) {
-                ScreenHeader("Settings", "Your profile, the ring and the app",
-                    "Everything you can change in Halo, on one page. Tap a chip to jump to a section. " +
-                        "Changes are saved as you make them.")
-                Spacer(Modifier.height(10.dp))
+/** The category list: icon, title and one line about the current state. [selected] is marked on wide screens. */
+@Composable
+private fun CategoryList(
+    vm: RingViewModel, categories: List<SettingsCategory>, selected: SettingsCategory?, onOpen: (SettingsCategory?) -> Unit,
+    scroll: ScrollState, showProblems: Boolean, modifier: Modifier,
+) {
+    val conn by vm.conn.collectAsStateWithLifecycle()
+    val profile by vm.profile.collectAsStateWithLifecycle()
+    val rings by vm.rings().collectAsStateWithLifecycle(emptyList())
+    val keepAlive by vm.loggingServiceRunning.collectAsStateWithLifecycle()
+    val summaryInput = SettingsSummaryInput(
+        goalSteps = profile.goalSteps, goalSleepHours = profile.goalSleepHours,
+        ringName = ringLabel(vm.activeMac(), rings.firstOrNull { it.mac == vm.activeMac() }?.name).takeIf { vm.activeMac().isNotBlank() } ?: "",
+        conn = conn, intervalMin = vm.lastInterval, continuousOn = vm.passiveHrEnabled, keepAliveRunning = keepAlive,
+        alertsOn = vm.hrAlertsEnabled, autoSync = vm.autoSyncEnabled,
+        lastSynced = lastSyncedText(vm.lastSync).replaceFirstChar { it.lowercase() },
+        cameraGestureOn = vm.cameraGestureOn, theme = vm.themeMode.label, accent = vm.accent.label,
+        version = BuildConfig.VERSION_NAME, transport = if (DebugTransports.AVAILABLE) vm.transportLabel() else "",
+    )
+    Column(
+        modifier.verticalScroll(scroll).padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 24.dp)
+            .testTag("settings_list"),
+    ) {
+        ScreenHeader("Settings", "Your profile, the ring and the app",
+            "Pick a category to open its page. Changes are saved as you make them, and the ring tells you when it has taken them.")
+        if (showProblems) {
+            Spacer(Modifier.height(10.dp))
+            BluetoothProblems(vm, onScan = null, showNoRing = false)
+        }
+        Spacer(Modifier.height(8.dp))
+        for (c in categories) CategoryRow(c, SettingsNav.summary(c, summaryInput), c == selected) { onOpen(c) }
+    }
+}
+
+@Composable
+private fun CategoryRow(c: SettingsCategory, summary: String, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(CARD)
+            .background(if (selected) scheme.primary.copy(alpha = 0.14f) else scheme.surface)
+            .selectable(selected = selected, role = Role.Button, onClick = onClick)
+            .testTag("settings_cat_${c.tag}")
+            .heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(scheme.primary.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            Icon(icon(c), contentDescription = null, tint = scheme.primary, modifier = Modifier.size(22.dp))
+        }
+        Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
+            Text(c.title, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+            Text(summary, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = scheme.onSurfaceVariant)
+    }
+}
+
+/** One category's page: a top bar (with a back arrow on phones) and its controls in a card. */
+@Composable
+private fun SettingsPage(
+    c: SettingsCategory, vm: RingViewModel, onBack: (() -> Unit)?, onExportShare: () -> Unit, onScan: () -> Unit, modifier: Modifier,
+) {
+    // Each page starts at the top. The list's own scroll is held higher up.
+    val scroll = rememberSaveable(c, saver = ScrollState.Saver) { ScrollState(0) }
+    Column(modifier.testTag("settings_page_${c.tag}")) {
+        Row(Modifier.fillMaxWidth().padding(start = if (onBack != null) 6.dp else 18.dp, end = 18.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) IconButton(onClick = onBack, modifier = Modifier.size(48.dp).testTag("settings_back")) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back to Settings", tint = MaterialTheme.colorScheme.onBackground)
+            }
+            Text(
+                c.title, Modifier.semantics { heading() }, fontSize = MaterialTheme.typography.headlineSmall.fontSize,
+                fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 24.dp)) {
+            Text(c.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (c == SettingsCategory.RING) {
+                Spacer(Modifier.height(8.dp))
                 BluetoothProblems(vm, onScan = onScan, showNoRing = true)
-                for (s in sections) {
-                    SectionCard(
-                        s, highlighted == s,
-                        Modifier.onGloballyPositioned { tops[s] = it.positionInParent().y.toInt() },
-                    ) {
-                        when (s) {
-                            SettingsSection.YOU -> YouSection(vm)
-                            SettingsSection.APPEARANCE -> AppearanceSection(vm)
-                            SettingsSection.RING -> RingSection(vm, onScan)
-                            SettingsSection.LOGGING -> LoggingSection(vm)
-                            SettingsSection.SYNC -> SyncSection(vm)
-                            SettingsSection.ALERTS -> AlertsSection(vm)
-                            SettingsSection.CAMERA -> CameraSection(vm)
-                            SettingsSection.DATA -> DataSection(vm, onExportShare)
-                            SettingsSection.UPDATES -> UpdatesSection()
-                            SettingsSection.ABOUT -> AboutLink(onOpenAbout)
-                            SettingsSection.DEVELOPER -> DeveloperSection(vm)
-                        }
+            }
+            Spacer(Modifier.height(10.dp))
+            if (c == SettingsCategory.ABOUT) AboutScreen()
+            else Card(
+                Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = CARD,
+            ) {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 8.dp)) {
+                    when (c) {
+                        SettingsCategory.YOU -> YouSection(vm)
+                        SettingsCategory.RING -> RingSection(vm, onScan)
+                        SettingsCategory.LOGGING -> LoggingSection(vm)
+                        SettingsCategory.NOTIFICATIONS -> NotificationsSection(vm)
+                        SettingsCategory.SYNC -> SyncSection(vm)
+                        SettingsCategory.CAMERA -> CameraSection(vm)
+                        SettingsCategory.APPEARANCE -> AppearanceSection(vm)
+                        SettingsCategory.DATA -> DataSection(vm, onExportShare)
+                        SettingsCategory.UPDATES -> UpdatesSection()
+                        SettingsCategory.DEVELOPER -> DeveloperSection(vm)
+                        SettingsCategory.ABOUT -> Unit
                     }
                 }
             }
         }
-        if (wide && jump) {
-            Row(Modifier.widthIn(max = CONTENT_MAX_WIDTH + SECTION_LIST_WIDTH).fillMaxSize()) {
-                SectionList(sections, current, jumpTo, Modifier.width(SECTION_LIST_WIDTH).fillMaxHeight())
-                page(Modifier.weight(1f).fillMaxHeight())
-            }
-        } else {
-            Column(Modifier.widthIn(max = CONTENT_MAX_WIDTH).fillMaxSize()) {
-                if (jump) JumpChips(sections, current, jumpTo)
-                page(Modifier.weight(1f).fillMaxWidth())
-            }
-        }
     }
 }
 
-/** Phones: a sideways-scrolling row of chips, one per section, above the page. */
-@OptIn(ExperimentalFoundationApi::class)
+/**
+ * A settings row: a label with a hint under it on the left, a control on the right. At least 56dp
+ * tall. [hintColor] colours the hint, for a state that needs attention.
+ */
 @Composable
-private fun JumpChips(sections: List<SettingsSection>, current: SettingsSection, onJump: (SettingsSection) -> Unit) {
-    val row = rememberScrollState()
-    Row(
-        Modifier.fillMaxWidth().selectableGroup().horizontalScroll(row)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        for (s in sections) {
-            val on = s == current
-            // Keep the current chip on screen: on a narrow phone the later chips start off the edge.
-            val bring = remember { BringIntoViewRequester() }
-            LaunchedEffect(on) { if (on) bring.bringIntoView() }
-            Box(
-                Modifier.bringIntoViewRequester(bring).clip(RoundedCornerShape(50))
-                    .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant)
-                    .selectable(selected = on, role = Role.Tab) { onJump(s) }
-                    .testTag("settings_jump_${s.tag}")
-                    .heightIn(min = 48.dp).padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    s.chip, style = MaterialTheme.typography.bodyMedium, maxLines = 1,
-                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-/** Wide screens: the sections as a list on the left; the current one is marked. */
-@Composable
-private fun SectionList(sections: List<SettingsSection>, current: SettingsSection, onJump: (SettingsSection) -> Unit, modifier: Modifier) {
-    Column(modifier.selectableGroup().verticalScroll(rememberScrollState()).padding(start = 8.dp, top = PAGE_TOP, end = 4.dp)) {
-        for (s in sections) {
-            val on = s == current
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
-                    .selectable(selected = on, role = Role.Tab) { onJump(s) }
-                    .testTag("settings_jump_${s.tag}")
-                    .heightIn(min = 48.dp).padding(horizontal = 14.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Text(
-                    s.chip, style = MaterialTheme.typography.bodyMedium, maxLines = 1,
-                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-/** One section: a card with a heading, a one-line description and the section's rows. */
-@Composable
-private fun SectionCard(s: SettingsSection, highlight: Boolean, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val border by animateColorAsState(
-        if (highlight) MaterialTheme.colorScheme.primary else Color.Transparent, tween(300), label = "section_highlight",
-    )
-    Card(
-        modifier.fillMaxWidth().padding(top = 14.dp).testTag("settings_section_${s.tag}"),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = CARD, border = BorderStroke(2.dp, border),
-    ) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
-            Text(
-                s.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(s.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(6.dp))
-            content()
-        }
-    }
-}
-
-/** A settings row: a label with a hint under it on the left, a control on the right. At least 56dp tall. */
-@Composable
-internal fun SettingRow(label: String, hint: String?, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) {
+internal fun SettingRow(
+    label: String, hint: String?, modifier: Modifier = Modifier, hintColor: Color = Color.Unspecified,
+    trailing: @Composable RowScope.() -> Unit = {},
+) {
     Row(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(label, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-            if (!hint.isNullOrBlank()) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!hint.isNullOrBlank()) Text(
+                hint, style = MaterialTheme.typography.bodySmall,
+                color = if (hintColor == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else hintColor,
+            )
         }
         trailing()
     }
 }
 
-/** A small group heading inside a section card, such as Goals or Troubleshooting. */
+/** A small group heading inside a page card, such as Goals or Troubleshooting. */
 @Composable
 internal fun SubHeading(text: String) {
     Text(

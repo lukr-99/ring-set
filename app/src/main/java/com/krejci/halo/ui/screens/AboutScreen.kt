@@ -58,16 +58,8 @@ import kotlin.math.sin
 
 /** The About screen: what Halo is, who made it, how to send feedback, what it keeps, and credits. */
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutScreen() {
     val scheme = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = scheme.onBackground)
-        }
-        Text("About", fontSize = MaterialTheme.typography.headlineMedium.fontSize, fontWeight = FontWeight.ExtraBold, color = scheme.onBackground)
-    }
-
-    Spacer(Modifier.height(8.dp))
     AboutHero()
 
     SectionLabel("The author")

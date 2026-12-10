@@ -201,17 +201,6 @@ fun AppearanceSection(vm: RingViewModel) {
     }
 }
 
-/** The row that opens the About page. */
-@Composable
-fun AboutLink(onOpenAbout: () -> Unit) {
-    SettingRow(
-        "About Halo", "Who made it, send feedback, what it keeps, credits",
-        Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onOpenAbout).testTag("open_about"),
-    ) {
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
 /** App version and the update check. */
 @Composable
 fun UpdatesSection() {
