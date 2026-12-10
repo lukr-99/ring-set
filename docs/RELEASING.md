@@ -6,7 +6,7 @@ Kotlin apps (workout-tracker) use the same pattern; the .NET apps use the equiva
 
 ## How the in-app updater works
 
-Settings (**You** tab) → **Updates** → **Check for updates** calls
+Settings → **Updates** → **Check for updates** calls
 [`AppUpdater`](../app/src/main/java/com/krejci/halo/update/AppUpdater.kt), which:
 
 1. GETs `https://api.github.com/repos/lukr-99/ring-set/releases/latest` (public API, no auth).
