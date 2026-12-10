@@ -4,7 +4,19 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import com.krejci.halo.ble.Conn
+import com.krejci.halo.ui.components.ringLabel
+import com.krejci.halo.ui.status
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +30,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.krejci.halo.ble.DebugTransports
 import com.krejci.halo.data.KnownRingEntity
+import com.krejci.halo.ui.RingAction
 import com.krejci.halo.ui.RingViewModel
 import com.krejci.halo.ui.components.ChoiceChip
 
@@ -44,6 +56,10 @@ fun RingSection(vm: RingViewModel, onScan: () -> Unit) {
     val scanning by vm.scanning.collectAsStateWithLifecycle()
     var renaming by remember { mutableStateOf<KnownRingEntity?>(null) }
 
+    RingConnection(vm)
+    RingActionStatus(vm, setOf(RingAction.CHECK, RingAction.RECONNECT, RingAction.RESET))
+
+    SubHeading("Your rings")
     Column(Modifier.selectableGroup()) {
         for (r in rings) {
             val active = r.mac == vm.activeMac()
@@ -73,9 +89,6 @@ fun RingSection(vm: RingViewModel, onScan: () -> Unit) {
         OutlinedButton(onClick = onScan, enabled = !scanning, modifier = Modifier.testTag("add_ring")) {
             Text(if (scanning) "Scanning…" else "Scan")
         }
-    }
-    SettingRow("Reconnect after setting", "Makes a new interval stick") {
-        Switch(checked = vm.autoReconnect, onCheckedChange = { vm.updateAuto(it) }, modifier = Modifier.testTag("switch_auto_reconnect"))
     }
 
     SubHeading("Troubleshooting")
@@ -136,4 +149,56 @@ private fun RenameDialog(current: String, onDismiss: () -> Unit, onSave: (String
             )
         },
     )
+}
+
+/** Connection state and battery of the active ring, at the top of the Ring page. */
+@Composable
+fun RingConnection(vm: RingViewModel) {
+    val conn by vm.conn.collectAsStateWithLifecycle()
+    val battery by vm.battery.collectAsStateWithLifecycle()
+    val rings by vm.rings().collectAsStateWithLifecycle(emptyList())
+    val name = ringLabel(vm.activeMac(), rings.firstOrNull { it.mac == vm.activeMac() }?.name)
+    val stateText = when (conn) { Conn.CONNECTED -> "Connected"; Conn.CONNECTING -> "Connecting…"; Conn.DISCONNECTED -> "Not connected" }
+    val stateColor = when (conn) {
+        Conn.CONNECTED -> MaterialTheme.status.success
+        Conn.CONNECTING -> MaterialTheme.status.warning
+        Conn.DISCONNECTED -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val b = battery
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("ring_connection"), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(stateColor))
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            // The dot alone says nothing to color-blind users, so the state is also written out.
+            Text(stateText, color = stateColor, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Text(name, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                if (b != null) "${b.level}%" else "–", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                color = if (b != null && b.level < 20) MaterialTheme.status.danger else MaterialTheme.colorScheme.primary,
+            )
+            Text(if (b?.charging == true) "charging" else "battery", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/**
+ * The progress line of a ring action that is running ("Setting 5 min…", "Reconnecting…"). It shows
+ * only for the actions in [actions], so each page shows the ones it started. Results come as
+ * snackbars; this line goes away when they do.
+ */
+@Composable
+fun RingActionStatus(vm: RingViewModel, actions: Set<RingAction>) {
+    val progress by vm.actionProgress.collectAsStateWithLifecycle()
+    val p = progress?.takeIf { it.action in actions } ?: return
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("ring_action_status")
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        Text(p.text, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }

@@ -361,7 +361,7 @@ class RingBle(
         // Run on the main handler so the sync accumulator and the (also main-posted) BLE
         // responses share one thread. Battery only when idle, to not collide with the sync's first request.
         handler.postDelayed({ if (pending != null) runPending() else readBatteryNow() }, 2_450)
-        // Read the interval back (spaced after the rearm write) so the Control tab shows what the ring
+        // Read the interval back (spaced after the rearm write) so Settings shows what the ring
         // actually holds — surfaces a stuck 0/OFF instead of the app assuming its own last value.
         handler.postDelayed({ if (ready && !syncing) doWrite(buildReadPacket()) }, 2_650)
         // If the user left camera mode on, re-arm it after a reconnect.
