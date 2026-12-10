@@ -39,6 +39,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.launch
@@ -96,17 +99,25 @@ fun App(vm: RingViewModel, onExportShare: () -> Unit, onScan: () -> Unit) {
     val select = { s: Screen -> if (s == screen && s == Screen.SETTINGS) settingsPage = null; screen = s }
 
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(vm, snackbar) {
-        vm.events.collect { m ->
-            launch {
-                // A newer result replaces the one still showing.
-                snackbar.currentSnackbarData?.dismiss()
-                val result = snackbar.showSnackbar(
-                    m.text, actionLabel = if (m.retry != null) "Retry" else null,
-                    withDismissAction = m.retry == null,
-                    duration = if (m.retry != null) SnackbarDuration.Long else SnackbarDuration.Short,
-                )
-                if (result == SnackbarResult.ActionPerformed) m.retry?.let(vm::retry)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(vm, snackbar, lifecycle) {
+        // Only while the app is on screen; messages wait in the channel otherwise.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // One at a time: the next message is taken after the previous one has finished showing.
+            vm.events.collect { m ->
+                var shown = false
+                try {
+                    val result = snackbar.showSnackbar(
+                        m.text, actionLabel = if (m.retry != null) "Retry" else null,
+                        withDismissAction = m.retry == null,
+                        duration = if (m.retry != null) SnackbarDuration.Long else SnackbarDuration.Short,
+                    )
+                    shown = true
+                    if (result == SnackbarResult.ActionPerformed) m.retry?.let(vm::retry)
+                } finally {
+                    // Stopped or rotated before it finished: put it back so it is not lost.
+                    if (!shown) vm.notify(m)
+                }
             }
         }
     }

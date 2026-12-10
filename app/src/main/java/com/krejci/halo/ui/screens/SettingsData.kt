@@ -47,11 +47,9 @@ import com.krejci.halo.ui.metricColor
 /** What is stored, sharing the CSVs, and backup and restore (restore sits in a danger zone). */
 @Composable
 fun DataSection(vm: RingViewModel, onExportShare: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var backupStatus by remember { mutableStateOf("") }
-    var restoreStatus by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
+    val backupStatus by vm.backupStatus.collectAsStateWithLifecycle()
+    val restoreStatus by vm.restoreStatus.collectAsStateWithLifecycle()
+    val busy by vm.dataBusy.collectAsStateWithLifecycle()
     var pendingRestore by remember { mutableStateOf<Uri?>(null) }
 
     val counts = MetricType.entries.map { m -> m to vm.count(m).collectAsStateWithLifecycle(0).value }
@@ -65,20 +63,7 @@ fun DataSection(vm: RingViewModel, onExportShare: () -> Unit) {
 
     val saveLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        busy = true; backupStatus = "Backing up…"
-        scope.launch {
-            val ok = runCatching {
-                val json = vm.exportBackup()
-                context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
-                    ?: error("no stream")
-            }.isSuccess
-            busy = false
-            backupStatus = if (ok) "Backed up. Keep this file safe." else "Backup failed."
-            vm.notify(RingFeedback.backupResult(ok))
-        }
-    }
+    ) { uri -> if (uri != null) vm.backupTo(uri) }
     val openLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> if (uri != null) pendingRestore = uri }
@@ -121,21 +106,7 @@ fun DataSection(vm: RingViewModel, onExportShare: () -> Unit) {
         AlertDialog(
             onDismissRequest = { if (!busy) pendingRestore = null },
             confirmButton = {
-                TextButton(enabled = !busy, onClick = {
-                    busy = true; restoreStatus = "Restoring…"
-                    scope.launch {
-                        val result = runCatching {
-                            val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                                ?: error("no stream")
-                            vm.importBackup(text)
-                        }
-                        busy = false
-                        pendingRestore = null
-                        val records = result.getOrNull()?.total
-                        restoreStatus = if (records != null) "Restored $records records." else "Restore failed. Is it a Halo backup file?"
-                        vm.notify(RingFeedback.restoreResult(records))
-                    }
-                }) { Text("Replace & restore") }
+                TextButton(enabled = !busy, onClick = { vm.restoreFrom(uri); pendingRestore = null }) { Text("Replace & restore") }
             },
             dismissButton = { TextButton(enabled = !busy, onClick = { pendingRestore = null }) { Text("Cancel") } },
             title = { Text("Restore backup?") },

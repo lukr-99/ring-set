@@ -104,4 +104,90 @@ class RingFeedbackTest {
         assertEquals("Health alerts off.", RingFeedback.alertsToggled(false).text)
         assertTrue(RingFeedback.keepAliveShown(false).text.contains("Continuous logging is on"))
     }
+
+    // ---- the tracker ----
+
+    private class Harness {
+        val messages = mutableListOf<UiMessage>()
+        var progress: ActionProgress? = null
+        var ended = 0
+        val tracker = RingActionTracker({ messages += it }, { progress = it }, { ended++ })
+    }
+
+    @Test
+    fun sameFailureTwiceStillEndsTheAction() {
+        // Bluetooth is off: the ring status is the same text both times, so a StateFlow stays silent.
+        // The recheck right after the BLE call catches it.
+        val h = Harness()
+        repeat(2) {
+            assertTrue(h.tracker.begin(RingAction.RECONNECT, 5))
+            h.tracker.recheck("Bluetooth is off", ClockSyncState.NOT_CHECKED)
+            assertNull(h.tracker.pending)
+        }
+        assertEquals(2, h.messages.size)
+        assertEquals(RingAction.RECONNECT, h.messages.last().retry)
+        assertNull(h.progress)
+        assertEquals(2, h.ended)
+    }
+
+    @Test
+    fun clockFailingTwiceEndsBothTimes() {
+        val h = Harness()
+        repeat(2) {
+            h.tracker.begin(RingAction.CLOCK, 5)
+            h.tracker.recheck("Bluetooth is off — turn it on", ClockSyncState.FAILED)
+        }
+        assertEquals(2, h.messages.size)
+        assertTrue(h.messages.all { it.text.startsWith("Bluetooth is off") })
+    }
+
+    @Test
+    fun secondActionIsRefusedWhileOneRuns() {
+        val h = Harness()
+        assertTrue(h.tracker.begin(RingAction.CHECK, 5))
+        assertTrue(!h.tracker.begin(RingAction.RESET, 5))
+        assertEquals(RingAction.CHECK, h.tracker.pending)
+        assertEquals(RingFeedback.BUSY, h.messages.single().text)
+    }
+
+    @Test
+    fun resetIgnoresAReadBackFromBeforeTheReconnect() {
+        val h = Harness()
+        h.tracker.begin(RingAction.RESET, 5)
+        h.tracker.onStatus("Ring is set to 5 min (ON)")
+        assertEquals(RingAction.RESET, h.tracker.pending)
+        h.tracker.onStatus("Connected ✓")
+        h.tracker.onStatus("Ring is set to 5 min (ON)")
+        assertNull(h.tracker.pending)
+        assertEquals("Measurement reset. Ring is set to 5 min.", h.messages.single().text)
+    }
+
+    @Test
+    fun unrelatedStatusIsNotShownAsProgress() {
+        val h = Harness()
+        h.tracker.begin(RingAction.CHECK, 5)
+        h.tracker.onStatus("📷 Shutter")
+        assertEquals("Reading the ring…", h.progress?.text)
+        h.tracker.onStatus("Discovering…")
+        assertEquals("Discovering…", h.progress?.text)
+    }
+
+    @Test
+    fun timeoutFailsWithRetry() {
+        val h = Harness()
+        h.tracker.begin(RingAction.SET_INTERVAL, 10)
+        h.tracker.timeout()
+        assertEquals(RingFeedback.NO_ANSWER, h.messages.single().text)
+        assertEquals(RingAction.SET_INTERVAL, h.messages.single().retry)
+    }
+
+    @Test
+    fun clockIsDoneWhenConfirmed() {
+        val h = Harness()
+        h.tracker.begin(RingAction.CLOCK, 5)
+        h.tracker.onClock(ClockSyncState.SETTING)
+        assertEquals(RingAction.CLOCK, h.tracker.pending)
+        h.tracker.onClock(ClockSyncState.CONFIRMED)
+        assertEquals("Ring clock set.", h.messages.single().text)
+    }
 }

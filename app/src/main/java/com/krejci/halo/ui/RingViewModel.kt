@@ -90,31 +90,22 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The ring action that is waiting for an answer, and what to show for it while it runs. */
     val actionProgress = MutableStateFlow<ActionProgress?>(null)
-    private var pendingAction: RingAction? = null
     private var pendingTimeout: Job? = null
+    private val tracker = RingActionTracker(
+        emit = ::notify,
+        progress = { actionProgress.value = it },
+        onEnd = { pendingTimeout?.cancel(); pendingTimeout = null },
+    )
 
-    private fun begin(action: RingAction) {
-        pendingAction = action
-        actionProgress.value = ActionProgress(action, RingFeedback.startText(action, lastInterval))
-        pendingTimeout?.cancel()
-        pendingTimeout = viewModelScope.launch {
-            delay(RingFeedback.TIMEOUT_MS)
-            conclude(action, Outcome.Failed(RingFeedback.NO_ANSWER))
-        }
-    }
-
-    private fun conclude(action: RingAction, outcome: Outcome) {
-        if (pendingAction != action) return
-        pendingAction = null; pendingTimeout?.cancel(); pendingTimeout = null
-        actionProgress.value = null
-        RingFeedback.message(action, outcome)?.let(::notify)
-    }
-
-    private fun follow(action: RingAction, outcome: Outcome) {
-        when (outcome) {
-            is Outcome.Progress -> if (outcome.text.isNotBlank()) actionProgress.value = ActionProgress(action, outcome.text)
-            else -> conclude(action, outcome)
-        }
+    /**
+     * Runs a ring action and follows it to a result. Refused while another action is waiting. The
+     * values the call sets are checked at once, because an equal value is not announced again.
+     */
+    private fun ringAction(action: RingAction, call: () -> Unit) {
+        if (!tracker.begin(action, lastInterval)) return
+        pendingTimeout = viewModelScope.launch { delay(RingFeedback.TIMEOUT_MS); tracker.timeout() }
+        call()
+        tracker.recheck(ble.status.value, ble.clockSync.value.state)
     }
 
     /** Run a failed ring action again (the Retry button of a snackbar). */
@@ -134,6 +125,40 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
     // ---- backup / restore (full-fidelity JSON, survives uninstall/reinstall) ----
     private val backup = BackupService(app)
     suspend fun exportBackup(): String = backup.exportJson()
+    /** What the Back up and Restore rows say. Backup and restore run here, so leaving the page does not cancel them. */
+    val backupStatus = MutableStateFlow("")
+    val restoreStatus = MutableStateFlow("")
+    val dataBusy = MutableStateFlow(false)
+
+    fun backupTo(uri: android.net.Uri) {
+        if (dataBusy.value) return
+        dataBusy.value = true; backupStatus.value = "Backing up…"
+        viewModelScope.launch {
+            val ok = runCatching {
+                val json = exportBackup()
+                getApplication<Application>().contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
+                    ?: error("no stream")
+            }.isSuccess
+            backupStatus.value = if (ok) "Backed up. Keep this file safe." else "Backup failed."
+            dataBusy.value = false
+            notify(RingFeedback.backupResult(ok))
+        }
+    }
+
+    fun restoreFrom(uri: android.net.Uri) {
+        if (dataBusy.value) return
+        dataBusy.value = true; restoreStatus.value = "Restoring…"
+        viewModelScope.launch {
+            val records = runCatching {
+                val text = getApplication<Application>().contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("no stream")
+                importBackup(text).total
+            }.getOrNull()
+            restoreStatus.value = if (records != null) "Restored $records records." else "Restore failed. Is it a Halo backup file?"
+            dataBusy.value = false
+            notify(RingFeedback.restoreResult(records))
+        }
+    }
     suspend fun importBackup(text: String): RestoreSummary {
         val summary = backup.importJson(text)
         profile.value = profileStore.load() // DB flows refresh themselves; profile is prefs-backed
@@ -329,14 +354,8 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         // The ring answers an action through its status text (and, for the clock, its clock state).
-        viewModelScope.launch {
-            ble.status.collect { st ->
-                pendingAction?.takeIf { it != RingAction.CLOCK }?.let { follow(it, RingFeedback.classify(it, st, lastInterval)) }
-            }
-        }
-        viewModelScope.launch {
-            ble.clockSync.collect { c -> if (pendingAction == RingAction.CLOCK) follow(RingAction.CLOCK, RingFeedback.classifyClock(c.state)) }
-        }
+        viewModelScope.launch { ble.status.collect { tracker.onStatus(it) } }
+        viewModelScope.launch { ble.clockSync.collect { tracker.onClock(it.state) } }
         // A sync needs the connection to itself, so pause the shared stream while one runs and
         // resume it right after.
         viewModelScope.launch { syncing.collect { reconcileStream() } }
@@ -352,19 +371,19 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
     fun updateAuto(b: Boolean) { autoReconnect = b; prefs.edit().putBoolean("auto_reconnect", b).apply() }
 
     fun setInterval(min: Int) {
+        if (tracker.pending != null) { notify(RingFeedback.BUSY); return }
         lastInterval = min; prefs.edit().putInt("last_interval", min).apply()
-        begin(RingAction.SET_INTERVAL)
-        ble.setInterval(min, autoReconnect)
+        ringAction(RingAction.SET_INTERVAL) { ble.setInterval(min, autoReconnect) }
     }
 
     /** Reconnect, then immediately pull the latest data (a reconnect almost always means "catch me up"). */
-    fun reconnect() { begin(RingAction.RECONNECT); ble.reconnect(lastInterval.takeIf { it in 1..255 }) { sync() } }
+    fun reconnect() = ringAction(RingAction.RECONNECT) { ble.reconnect(lastInterval.takeIf { it in 1..255 }) { sync() } }
 
     /** Escape hatch for a ring stuck at 0 min / OFF: reconnect, re-arm the interval, read it back. */
-    fun resetMeasurement() { begin(RingAction.RESET); ble.resetInterval(lastInterval.takeIf { it in 1..255 } ?: 5) }
-    fun readInterval() { begin(RingAction.CHECK); ble.readInterval() }
+    fun resetMeasurement() = ringAction(RingAction.RESET) { ble.resetInterval(lastInterval.takeIf { it in 1..255 } ?: 5) }
+    fun readInterval() = ringAction(RingAction.CHECK) { ble.readInterval() }
     fun readBattery() = ble.readBattery()
-    fun checkAndSetTime() { begin(RingAction.CLOCK); ble.checkAndSetTime() }
+    fun checkAndSetTime() = ringAction(RingAction.CLOCK) { ble.checkAndSetTime() }
 
     fun sync() = ble.sync { result ->
         viewModelScope.launch {

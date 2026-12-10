@@ -54,6 +54,7 @@ fun RingSection(vm: RingViewModel, onScan: () -> Unit) {
     val rings by vm.rings().collectAsStateWithLifecycle(emptyList())
     val scanResults by vm.scanResults.collectAsStateWithLifecycle()
     val scanning by vm.scanning.collectAsStateWithLifecycle()
+    val busy = vm.actionProgress.collectAsStateWithLifecycle().value != null
     var renaming by remember { mutableStateOf<KnownRingEntity?>(null) }
 
     RingConnection(vm)
@@ -93,17 +94,17 @@ fun RingSection(vm: RingViewModel, onScan: () -> Unit) {
 
     SubHeading("Troubleshooting")
     SettingRow("Check ring", "Reads the interval the ring has now") {
-        OutlinedButton(onClick = { vm.readInterval() }, modifier = Modifier.testTag("check_ring")) { Text("Check") }
+        OutlinedButton(onClick = { vm.readInterval() }, enabled = !busy, modifier = Modifier.testTag("check_ring")) { Text("Check") }
     }
     SettingRow("Reconnect", "Drops the link, connects again and syncs") {
-        OutlinedButton(onClick = { vm.reconnect() }, modifier = Modifier.testTag("reconnect")) { Text("Reconnect") }
+        OutlinedButton(onClick = { vm.reconnect() }, enabled = !busy, modifier = Modifier.testTag("reconnect")) { Text("Reconnect") }
     }
     SettingRow(
         "Reset measurement",
         "Stuck at 0 min or OFF? Reconnects and sets your interval (${vm.lastInterval} min) again, then reads it back.",
         Modifier.padding(bottom = 8.dp),
     ) {
-        OutlinedButton(onClick = { vm.resetMeasurement() }, modifier = Modifier.testTag("reset_measurement")) { Text("Reset") }
+        OutlinedButton(onClick = { vm.resetMeasurement() }, enabled = !busy, modifier = Modifier.testTag("reset_measurement")) { Text("Reset") }
     }
 
     renaming?.let { r ->
@@ -174,7 +175,7 @@ fun RingConnection(vm: RingViewModel) {
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                if (b != null) "${b.level}%" else "–", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                if (b != null) "${b.level}%" else "n/a", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                 color = if (b != null && b.level < 20) MaterialTheme.status.danger else MaterialTheme.colorScheme.primary,
             )
             Text(if (b?.charging == true) "charging" else "battery", style = MaterialTheme.typography.labelSmall,

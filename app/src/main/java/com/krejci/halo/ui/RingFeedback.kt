@@ -40,23 +40,35 @@ object RingFeedback {
         RingAction.CLOCK -> "Setting the ring clock…"
     }
 
-    fun classify(action: RingAction, status: String, expectedMin: Int? = null): Outcome {
+    const val BUSY = "Another ring action is still running. Wait a moment, then try again."
+    const val CONNECTED = "Connected ✓"
+
+    /** Status texts that belong to a ring action in flight; anything else is not shown as progress. */
+    private val PROGRESS_PREFIXES = listOf("Setting ", "Resetting", "Reading", "Reconnecting", "Connecting", "Discovering", "Connected")
+
+    /**
+     * [connected] says whether the link came up since the action started. A Reset only counts the
+     * ring's read-back once it has, so an older read-back is not taken for the answer.
+     */
+    fun classify(action: RingAction, status: String, expectedMin: Int? = null, connected: Boolean = true): Outcome {
         val s = status.trim()
         if (s.isEmpty() || s == "Ready") return Outcome.Progress("")
         if (s.startsWith("Couldn't reach") || s == "Connect error") return Outcome.Failed(UNREACHABLE)
         if (s.endsWith("turn it on") || s == "Bluetooth is off") return Outcome.Failed("Bluetooth is off. Turn it on and try again.")
+        if (action == RingAction.CLOCK) return when {
+            s == "Ring time synced ✓" -> Outcome.Done("Ring clock set.")
+            s.startsWith("Ring did not confirm") -> Outcome.Failed(CLOCK_FAILED)
+            else -> Outcome.Progress("")
+        }
         val set = Regex("""^Ring is set to (\d+) min \((ON|OFF)\)$""").find(s)
         if (set != null) {
+            if (action == RingAction.RESET && !connected) return Outcome.Progress("")
+            if (action == RingAction.RECONNECT) return Outcome.Progress("")
             val min = set.groupValues[1]
             return if (set.groupValues[2] == "OFF") Outcome.Failed("The ring reports logging as OFF at $min min.")
             else if (action == RingAction.SET_INTERVAL && expectedMin != null && min.toInt() != expectedMin)
                 Outcome.Failed("The ring still says $min min, not $expectedMin. Try again, or use Reset in the Ring page.")
-            else Outcome.Done(
-                when (action) {
-                    RingAction.RESET -> "Measurement reset. Ring is set to $min min."
-                    else -> "Ring is set to $min min."
-                },
-            )
+            else Outcome.Done(if (action == RingAction.RESET) "Measurement reset. Ring is set to $min min." else "Ring is set to $min min.")
         }
         val reconnected = Regex("""^✓ Set to (\d+) min \(reconnected\)$""").find(s)
         if (reconnected != null && (action == RingAction.SET_INTERVAL || action == RingAction.RECONNECT)) {
@@ -64,8 +76,8 @@ object RingFeedback {
                 if (action == RingAction.RECONNECT) "Reconnected." else "Ring is set to ${reconnected.groupValues[1]} min.",
             )
         }
-        if (s == "Connected ✓" && action == RingAction.RECONNECT) return Outcome.Done("Reconnected.")
-        return Outcome.Progress(s)
+        if (s == CONNECTED && action == RingAction.RECONNECT) return Outcome.Done("Reconnected.")
+        return if (PROGRESS_PREFIXES.any { s.startsWith(it) }) Outcome.Progress(s) else Outcome.Progress("")
     }
 
     /** The ring-clock action ends on the clock state, not on the status text. */
@@ -101,4 +113,55 @@ object RingFeedback {
     fun restoreResult(records: Int?) =
         if (records != null) UiMessage("Restored $records records.")
         else UiMessage("Restore failed. Is it a Halo backup file?")
+}
+
+/**
+ * Follows the one ring action that waits for an answer. Pure (no Android), so it is unit tested.
+ * Only one action runs at a time: [begin] refuses a second one. Feed it the ring's status text and
+ * clock state as they change, and call [recheck] right after the BLE call, because a StateFlow does
+ * not announce a value equal to the old one (Bluetooth off twice in a row, a clock failing twice).
+ */
+class RingActionTracker(
+    private val emit: (UiMessage) -> Unit,
+    private val progress: (ActionProgress?) -> Unit,
+    private val onEnd: () -> Unit = {},
+) {
+    var pending: RingAction? = null
+        private set
+    private var expectedMin: Int? = null
+    private var connected = false
+
+    /** Starts [action]. False (and nothing changes) while another action is still waiting. */
+    fun begin(action: RingAction, minutes: Int): Boolean {
+        if (pending != null) { emit(UiMessage(RingFeedback.BUSY)); return false }
+        pending = action; expectedMin = minutes; connected = false
+        progress(ActionProgress(action, RingFeedback.startText(action, minutes)))
+        return true
+    }
+
+    fun onStatus(status: String) {
+        val a = pending ?: return
+        if (status.trim() == RingFeedback.CONNECTED) connected = true
+        follow(a, RingFeedback.classify(a, status, expectedMin, connected))
+    }
+
+    fun onClock(state: ClockSyncState) {
+        val a = pending ?: return
+        if (a == RingAction.CLOCK) follow(a, RingFeedback.classifyClock(state))
+    }
+
+    /** Looks at the values the BLE call has just set, without waiting for a change. */
+    fun recheck(status: String, clock: ClockSyncState) { onStatus(status); onClock(clock) }
+
+    fun timeout() { pending?.let { follow(it, Outcome.Failed(RingFeedback.NO_ANSWER)) } }
+
+    private fun follow(a: RingAction, o: Outcome) {
+        when (o) {
+            is Outcome.Progress -> if (o.text.isNotBlank()) progress(ActionProgress(a, o.text))
+            else -> {
+                pending = null; progress(null); onEnd()
+                RingFeedback.message(a, o)?.let(emit)
+            }
+        }
+    }
 }

@@ -62,6 +62,7 @@ fun LoggingSection(vm: RingViewModel) {
     var custom by remember { mutableStateOf("") }
     val customMin = custom.toIntOrNull()
     val customOk = customMin != null && customMin in 1..255
+    val ringBusy = vm.actionProgress.collectAsStateWithLifecycle().value != null
 
     SettingRow("Logging interval", "Lower means more detail and more battery use")
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -80,7 +81,7 @@ fun LoggingSection(vm: RingViewModel) {
                 label = { Text("Custom (1 to 255 min)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
-            Button(modifier = Modifier.testTag("interval_set"), onClick = { if (customOk) { vm.setInterval(customMin!!); custom = "" } }, enabled = customOk) {
+            Button(modifier = Modifier.testTag("interval_set"), onClick = { if (customOk) { vm.setInterval(customMin!!); custom = "" } }, enabled = customOk && !ringBusy) {
                 Text("Set")
             }
         }
@@ -108,6 +109,7 @@ fun SyncSection(vm: RingViewModel) {
             Text(if (syncing) "Syncing…" else "Sync now")
         }
     }
+    RingActionStatus(vm, setOf(RingAction.CLOCK))
     SettingRow("Auto-sync", "Pulls new data about every ${vm.lastInterval} min while the app is open") {
         Switch(checked = vm.autoSyncEnabled, onCheckedChange = { vm.setAutoSync(it) }, modifier = Modifier.testTag("switch_auto_sync"))
     }
@@ -146,7 +148,7 @@ private fun RingClock(vm: RingViewModel) {
         "Ring clock", detail, Modifier.padding(bottom = 8.dp),
         hintColor = if (failed) MaterialTheme.colorScheme.error else Color.Unspecified,
     ) {
-        OutlinedButton(onClick = { vm.checkAndSetTime() }, enabled = !busy && !syncing, modifier = Modifier.testTag("set_ring_time")) {
+        OutlinedButton(onClick = { vm.checkAndSetTime() }, enabled = !busy && !syncing && vm.actionProgress.collectAsStateWithLifecycle().value == null, modifier = Modifier.testTag("set_ring_time")) {
             Text(if (busy) "Setting…" else "Set now")
         }
     }
@@ -172,8 +174,11 @@ private fun AlertsSection(vm: RingViewModel) {
         // Saved a moment after typing stops, then confirmed once instead of on every digit.
         LaunchedEffect(thr) {
             val v = thr.toIntOrNull() ?: return@LaunchedEffect
-            vm.updateHrSpike(v)
+            if (v in 90..220) vm.updateHrSpike(v)
             delay(900)
+            vm.updateHrSpike(v)
+            // Show what was really saved, so the field never disagrees with the message.
+            thr = vm.hrSpike.toString()
             if (vm.hrSpike != lastNotified) { lastNotified = vm.hrSpike; vm.notify(RingFeedback.thresholdSaved(vm.hrSpike)) }
         }
         OutlinedTextField(
@@ -182,7 +187,7 @@ private fun AlertsSection(vm: RingViewModel) {
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
             singleLine = true,
             label = { Text("Spike threshold (bpm)") },
-            supportingText = { Text("Mark an activity to mute alerts during exercise.") },
+            supportingText = { Text("Allowed: 90 to 220. Mark an activity to mute alerts during exercise.") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
     }
