@@ -5,6 +5,8 @@ All notable changes to Halo. Rename `[Unreleased]` to `[X.Y.Z]` (matching `versi
 
 ## [Unreleased]
 
+## [2.3] - 2026-12-23
+
 ### Changed
 
 - New navigation with five tabs: Home, Stats, Sleep, Activity and Settings. Home shows a ring card

@@ -39,8 +39,8 @@ android {
         applicationId = "com.krejci.halo"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "2.2"
+        versionCode = 5
+        versionName = "2.3"
 
         buildConfigField("String", "RING_MAC", "\"$ringMac\"")
     }
