@@ -29,7 +29,7 @@ data class ClockSyncInfo(
  */
 class RingBle(
     transport: RingTransport,
-    @Volatile var mac: String,
+    mac: String,
     private val handler: RingScheduler = MainLooperScheduler(),
 ) {
 
@@ -38,6 +38,11 @@ class RingBle(
     /** The link in use. Swap it with [useTransport]. */
     @Volatile var transport: RingTransport = transport
         private set
+
+    private val _activeMac = MutableStateFlow(mac)
+    /** The address of the ring in use. The UI collects it, so every header follows a switch. */
+    val activeMac: StateFlow<String> = _activeMac
+    val mac: String get() = _activeMac.value
 
     val conn = MutableStateFlow(Conn.DISCONNECTED)
     val status = MutableStateFlow("Ready")
@@ -303,6 +308,21 @@ class RingBle(
     }
 
     fun disconnect() = closeGatt()
+
+    /**
+     * Use another ring from now on. Drops the current link and everything read from the old ring; a
+     * running sync ends and hands over what it already received. The next action connects to [next].
+     */
+    fun switchRing(next: String) {
+        if (next == mac) return
+        pending = null; onReadyOnce = null; liveRequested = false
+        closeGatt()
+        if (syncing) finishSync("Sync stopped: ring changed") else syncStatus.value = ""
+        battery.value = null; interval.value = null; clockSync.value = ClockSyncInfo()
+        liveStatus.value = ""
+        status.value = "Ready"
+        _activeMac.value = next
+    }
 
     /**
      * Switch to another link (debug builds use this for the fake ring and the PC bridge). Drops the
@@ -703,7 +723,7 @@ class RingBle(
         if (nr >= 4) nextHrvDay()
     }
 
-    private fun finishSync() {
+    private fun finishSync(stopped: String? = null) {
         cancelStall()
         if (!syncing) return
         syncing = false
@@ -717,7 +737,8 @@ class RingBle(
         val sleep = sleepCol.map { SleepSegment(it.key, it.value[0], it.value[1]) }
         val result = SyncResult(samples, sleep, counts, sleep.size)
         val summary = MetricType.entries.joinToString("·") { "${it.short} ${counts[it] ?: 0}" } + " · Sleep ${sleep.size}"
-        syncStatus.value = if (syncWriteFailures == 0) "Synced ✓  $summary"
+        syncStatus.value = if (stopped != null) "$stopped  $summary"
+        else if (syncWriteFailures == 0) "Synced ✓  $summary"
         else "Synced with errors: $syncWriteFailures request(s) not sent  $summary"
         // A sync can happen on a long-lived connection, so refresh the clock before resuming any
         // live stream that was paused for the data transfer.

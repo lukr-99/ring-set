@@ -69,6 +69,7 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     val conn = ble.conn
+    val activeMac = ble.activeMac
     val status = ble.status
     val battery = ble.battery
     val interval = ble.interval
@@ -366,8 +367,6 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
         if (passiveHrEnabled) updateLoggingService()
     }
 
-    fun activeMac(): String = ble.mac
-
     fun updateAuto(b: Boolean) { autoReconnect = b; prefs.edit().putBoolean("auto_reconnect", b).apply() }
 
     fun setInterval(min: Int) {
@@ -420,8 +419,12 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
     fun workouts() = repo.workouts()
 
     fun setActiveRing(mac: String, name: String) {
+        if (mac == ble.mac) return
         prefs.edit().putString("active_mac", mac).apply()
-        ble.disconnect(); ble.mac = mac
+        ble.switchRing(mac)
+        // The switch ended the old ring's live stream; start it again on the new one.
+        streamOn = false
+        reconcileStream()
         viewModelScope.launch { repo.rememberRing(mac, name) }
         notify(RingFeedback.ringSwitched())
     }

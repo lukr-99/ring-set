@@ -56,6 +56,7 @@ fun RingSection(vm: RingViewModel, onScan: () -> Unit) {
     val scanning by vm.scanning.collectAsStateWithLifecycle()
     val busy = vm.actionProgress.collectAsStateWithLifecycle().value != null
     var renaming by remember { mutableStateOf<KnownRingEntity?>(null) }
+    val activeMac by vm.activeMac.collectAsStateWithLifecycle()
 
     RingConnection(vm)
     RingActionStatus(vm, setOf(RingAction.CHECK, RingAction.RECONNECT, RingAction.RESET))
@@ -63,7 +64,7 @@ fun RingSection(vm: RingViewModel, onScan: () -> Unit) {
     SubHeading("Your rings")
     Column(Modifier.selectableGroup()) {
         for (r in rings) {
-            val active = r.mac == vm.activeMac()
+            val active = r.mac == activeMac
             SettingRow(
                 r.name, r.mac,
                 Modifier.selectable(selected = active, role = Role.RadioButton) { vm.setActiveRing(r.mac, r.name) },
@@ -158,7 +159,8 @@ fun RingConnection(vm: RingViewModel) {
     val conn by vm.conn.collectAsStateWithLifecycle()
     val battery by vm.battery.collectAsStateWithLifecycle()
     val rings by vm.rings().collectAsStateWithLifecycle(emptyList())
-    val name = ringLabel(vm.activeMac(), rings.firstOrNull { it.mac == vm.activeMac() }?.name)
+    val activeMac by vm.activeMac.collectAsStateWithLifecycle()
+    val name = ringLabel(activeMac, rings.firstOrNull { it.mac == activeMac }?.name)
     val stateText = when (conn) { Conn.CONNECTED -> "Connected"; Conn.CONNECTING -> "Connecting…"; Conn.DISCONNECTED -> "Not connected" }
     val stateColor = when (conn) {
         Conn.CONNECTED -> MaterialTheme.status.success

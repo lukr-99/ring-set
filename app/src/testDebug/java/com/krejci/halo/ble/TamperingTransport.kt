@@ -9,7 +9,11 @@ class TamperingTransport(
     var tamper: (RingTransport.Channel, ByteArray) -> ByteArray = { _, data -> data },
 ) : RingTransport by inner {
 
+    /** Every address [connect] was asked for. */
+    val connects = mutableListOf<String>()
+
     override fun connect(address: String, listener: RingTransport.Listener) {
+        connects += address
         inner.connect(address, object : RingTransport.Listener by listener {
             override fun onPacket(channel: RingTransport.Channel, data: ByteArray) =
                 listener.onPacket(channel, tamper(channel, data))

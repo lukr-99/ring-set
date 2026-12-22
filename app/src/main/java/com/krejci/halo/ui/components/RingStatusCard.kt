@@ -48,7 +48,8 @@ fun RingStatusCard(vm: RingViewModel) {
     val syncing by vm.syncing.collectAsStateWithLifecycle()
     val syncStatus by vm.syncStatus.collectAsStateWithLifecycle()
     val rings by vm.rings().collectAsStateWithLifecycle(emptyList())
-    val ringName = ringLabel(vm.activeMac(), rings.firstOrNull { it.mac == vm.activeMac() }?.name)
+    val activeMac by vm.activeMac.collectAsStateWithLifecycle()
+    val ringName = ringLabel(activeMac, rings.firstOrNull { it.mac == activeMac }?.name)
 
     val stateText = when (conn) { Conn.CONNECTED -> "Connected"; Conn.CONNECTING -> "Connecting…"; Conn.DISCONNECTED -> "Not connected" }
     val stateColor = when (conn) {

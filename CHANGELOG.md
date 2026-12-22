@@ -24,6 +24,8 @@ All notable changes to Halo. Rename `[Unreleased]` to `[X.Y.Z]` (matching `versi
   status line.
 - A damaged packet from the ring no longer crashes the app during a sync. A steps record with an
   unreadable or impossible date is skipped and the sync carries on.
+- After switching rings, the headers show the new ring at once. The old ring's battery level no
+  longer stays on screen, and a sync that was running is stopped.
 - A failed ring clock is shown in the error colour again, with what to try.
 
 ### Added

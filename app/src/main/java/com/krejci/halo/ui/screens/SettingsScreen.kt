@@ -132,9 +132,10 @@ private fun CategoryList(
     val profile by vm.profile.collectAsStateWithLifecycle()
     val rings by vm.rings().collectAsStateWithLifecycle(emptyList())
     val keepAlive by vm.loggingServiceRunning.collectAsStateWithLifecycle()
+    val activeMac by vm.activeMac.collectAsStateWithLifecycle()
     val summaryInput = SettingsSummaryInput(
         goalSteps = profile.goalSteps, goalSleepHours = profile.goalSleepHours,
-        ringName = ringLabel(vm.activeMac(), rings.firstOrNull { it.mac == vm.activeMac() }?.name).takeIf { vm.activeMac().isNotBlank() } ?: "",
+        ringName = ringLabel(activeMac, rings.firstOrNull { it.mac == activeMac }?.name).takeIf { activeMac.isNotBlank() } ?: "",
         conn = conn, intervalMin = vm.lastInterval, continuousOn = vm.passiveHrEnabled, keepAliveRunning = keepAlive,
         alertsOn = vm.hrAlertsEnabled, autoSync = vm.autoSyncEnabled,
         lastSynced = lastSyncedText(vm.lastSync).replaceFirstChar { it.lowercase() },
