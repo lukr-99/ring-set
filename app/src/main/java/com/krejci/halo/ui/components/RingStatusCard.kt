@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.krejci.halo.ble.Conn
+import com.krejci.halo.ble.RingBle
 import com.krejci.halo.ui.RingViewModel
 import com.krejci.halo.ui.status
 
@@ -50,6 +51,7 @@ fun RingStatusCard(vm: RingViewModel) {
     val rings by vm.rings().collectAsStateWithLifecycle(emptyList())
     val activeMac by vm.activeMac.collectAsStateWithLifecycle()
     val ringName = ringLabel(activeMac, rings.firstOrNull { it.mac == activeMac }?.name)
+    val hasRing = activeMac.isNotBlank()
 
     val stateText = when (conn) { Conn.CONNECTED -> "Connected"; Conn.CONNECTING -> "Connecting…"; Conn.DISCONNECTED -> "Not connected" }
     val stateColor = when (conn) {
@@ -77,8 +79,9 @@ fun RingStatusCard(vm: RingViewModel) {
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
                     )
                     // The result of the last sync ("Synced ..." or what failed) stays visible until the next one.
-                    if (!syncing && syncStatus.isNotBlank()) Text(
-                        syncStatus, Modifier.testTag("sync_result"),
+                    val result = if (hasRing) syncStatus else RingBle.NO_RING
+                    if (!syncing && result.isNotBlank()) Text(
+                        result, Modifier.testTag("sync_result"),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3,
                     )
                 }
@@ -92,14 +95,14 @@ fun RingStatusCard(vm: RingViewModel) {
             }
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = { vm.sync() }, enabled = !syncing, modifier = Modifier.weight(1f).testTag("sync_now")) {
+                Button(onClick = { vm.sync() }, enabled = !syncing && hasRing, modifier = Modifier.weight(1f).testTag("sync_now")) {
                     if (syncing) {
                         CircularProgressIndicator(Modifier.size(18.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
                     }
                     Text(if (syncing) "Syncing…" else "Sync now")
                 }
-                if (conn == Conn.DISCONNECTED) {
+                if (conn == Conn.DISCONNECTED && hasRing) {
                     OutlinedButton(onClick = { vm.readBattery() }, modifier = Modifier.testTag("ring_connect")) { Text("Connect") }
                 }
             }

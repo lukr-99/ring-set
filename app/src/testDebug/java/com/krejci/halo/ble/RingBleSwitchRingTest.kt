@@ -49,6 +49,32 @@ class RingBleSwitchRingTest {
         assertEquals(listOf(old, new), link.connects)
     }
 
+    /** An empty address means "no ring": what removing the ring in use leaves behind. */
+    @Test fun withNoRingNothingTriesToConnect() {
+        connectAndRead()
+        switchTo("")
+        var result: SyncResult? = null
+        ble.readBattery(); ble.readInterval(); ble.setInterval(10, reconnectAfter = true); ble.resetInterval(5)
+        ble.reconnect(5); ble.checkAndSetTime(); ble.startLiveHr(); ble.enterCameraMode(); ble.sync { result = it }
+        sched.advanceBy(60_000)
+        assertEquals(listOf(old), link.connects)
+        assertEquals(Conn.DISCONNECTED, ble.conn.value)
+        assertFalse(ble.syncingState.value)
+        assertFalse(ble.cameraMode.value)
+        assertNull(result)
+        assertEquals(RingBle.NO_RING, ble.status.value)
+        assertEquals(RingBle.NO_RING, ble.syncStatus.value)
+        assertEquals(RingBle.NO_RING, ble.liveStatus.value)
+    }
+
+    @Test fun removingTheRingInUseTurnsCameraModeOff() {
+        ble.enterCameraMode()
+        sched.advanceBy(5_000)
+        assertTrue(ble.cameraMode.value)
+        switchTo("")
+        assertFalse(ble.cameraMode.value)
+    }
+
     @Test fun switchingDuringASyncEndsItAndKeepsWhatArrived() {
         var result: SyncResult? = null
         ble.sync { result = it }

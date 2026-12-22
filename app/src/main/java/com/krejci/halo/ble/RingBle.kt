@@ -100,6 +100,8 @@ class RingBle(
     private var curDayIdx = 0
 
     companion object {
+        /** Shown when an action needs a ring and the address is blank (no ring in use). */
+        const val NO_RING = "No ring in use. Pick or add one in Settings, Ring."
         private const val CMD_BATTERY = 0x03
         private const val CMD_HR_LOG = 0x16
         private const val CMD_HR_READ = 0x15
@@ -146,6 +148,7 @@ class RingBle(
     // ---------- public actions ----------
 
     fun setInterval(min: Int, reconnectAfter: Boolean) {
+        if (!hasRing()) return
         val m = min.coerceIn(1, 255)
         logIntervalMin = m
         status.value = "Setting $m min…"
@@ -169,14 +172,15 @@ class RingBle(
      * re-arms HR logging from scratch — then reads the interval back to confirm it stuck.
      */
     fun resetInterval(min: Int) {
+        if (!hasRing()) return
         val m = min.coerceIn(1, 255)
         logIntervalMin = m
         status.value = "Resetting measurement…"
         reconnect(m) { handler.postDelayed({ if (ready) doWrite(buildReadPacket()) }, 500) }
     }
 
-    fun readInterval() { status.value = "Reading…"; withRing { doWrite(buildReadPacket()) } }
-    fun readBattery() { withRing { doWrite(packet(byteArrayOf(CMD_BATTERY.toByte()))) } }
+    fun readInterval() { if (!hasRing()) return; status.value = "Reading…"; withRing { doWrite(buildReadPacket()) } }
+    fun readBattery() { if (!hasRing()) return; withRing { doWrite(packet(byteArrayOf(CMD_BATTERY.toByte()))) } }
 
     /**
      * Set the ring to the phone's current local wall-clock and wait for the ring's cmd 0x01
@@ -184,6 +188,7 @@ class RingBle(
      * available check that the new time was accepted.
      */
     fun checkAndSetTime() {
+        if (!hasRing()) return
         val off = transport.unavailableReason()
         if (off != null) {
             status.value = "$off — turn it on"
@@ -198,12 +203,13 @@ class RingBle(
     }
 
     fun reconnect(applyMin: Int?, thenReady: (() -> Unit)? = null) {
+        if (!hasRing()) return
         transport.unavailableReason()?.let { status.value = it; return }
         status.value = "Reconnecting…"
         onReadyOnce = thenReady
         closeGatt()
         handler.postDelayed({
-            if (transport.unavailableReason() != null) return@postDelayed
+            if (transport.unavailableReason() != null || mac.isBlank()) return@postDelayed
             pending = {
                 if (applyMin != null) { doWrite(buildSetPacket(applyMin)); handler.postDelayed({ status.value = "✓ Set to $applyMin min (reconnected)" }, 350) }
                 else doWrite(buildReadPacket())
@@ -213,7 +219,7 @@ class RingBle(
     }
 
     fun sync(onDone: (SyncResult) -> Unit) {
-        if (syncing) return
+        if (syncing || !hasRing(syncStatus)) return
         onSyncDone = onDone
         syncStatus.value = "Syncing…"
         withRing {
@@ -233,6 +239,7 @@ class RingBle(
      * NOTE: exact real-time opcodes vary a little across firmware — verify on-device.
      */
     fun startLiveHr() {
+        if (!hasRing(liveStatus)) return
         liveRequested = true
         liveStatus.value = "Connecting…"
         withRing {
@@ -278,6 +285,7 @@ class RingBle(
      * gesture that fires [onCameraShutter]. A periodic keep-alive matches QRing (every 2 s).
      */
     fun enterCameraMode() {
+        if (!hasRing()) return
         cameraOn = true
         cameraMode.value = true
         withRing {
@@ -321,7 +329,15 @@ class RingBle(
         battery.value = null; interval.value = null; clockSync.value = ClockSyncInfo()
         liveStatus.value = ""
         status.value = "Ready"
+        if (next.isBlank()) { cameraOn = false; cameraMode.value = false }
         _activeMac.value = next
+    }
+
+    /** False, and says so in [line], when there is no ring to talk to. */
+    private fun hasRing(line: MutableStateFlow<String> = status): Boolean {
+        if (mac.isNotBlank()) return true
+        line.value = NO_RING
+        return false
     }
 
     /**

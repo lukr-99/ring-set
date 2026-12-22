@@ -22,6 +22,12 @@ class RingRepository(private val context: Context) {
     suspend fun rememberRing(mac: String, name: String) =
         dao.upsertRing(KnownRingEntity(mac, name, System.currentTimeMillis() / 1000))
 
+    suspend fun rememberRingIfNew(mac: String, name: String) =
+        dao.insertRingIfNew(KnownRingEntity(mac, name, System.currentTimeMillis() / 1000))
+
+    /** Drops the ring from the saved list only. Samples, sleep and workouts are not tied to a ring. */
+    suspend fun forgetRing(mac: String) = dao.deleteRing(mac)
+
     suspend fun saveWorkout(w: WorkoutEntity) = dao.insertWorkout(w)
 
     suspend fun persist(result: SyncResult) {

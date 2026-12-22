@@ -1,6 +1,7 @@
 package com.krejci.halo.ui
 
 import com.krejci.halo.ble.ClockSyncState
+import com.krejci.halo.ble.RingBle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -96,6 +97,7 @@ class RingFeedbackTest {
     @Test
     fun otherMessages() {
         assertEquals("Ring renamed.", RingFeedback.ringRenamed().text)
+        assertEquals("Ring removed. Your data is kept.", RingFeedback.ringRemoved().text)
         assertTrue(RingFeedback.cameraTestSent(false).text.contains("accessibility"))
         assertEquals("Restored 12 records.", RingFeedback.restoreResult(12).text)
         assertTrue(RingFeedback.restoreResult(null).text.startsWith("Restore failed"))
@@ -189,5 +191,11 @@ class RingFeedbackTest {
         assertEquals(RingAction.CLOCK, h.tracker.pending)
         h.tracker.onClock(ClockSyncState.CONFIRMED)
         assertEquals("Ring clock set.", h.messages.single().text)
+    }
+
+    @Test fun everyActionFailsAtOnceWithoutARing() {
+        for (a in RingAction.values()) {
+            assertEquals(Outcome.Failed(RingBle.NO_RING), RingFeedback.classify(a, RingBle.NO_RING))
+        }
     }
 }

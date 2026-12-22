@@ -1,6 +1,7 @@
 package com.krejci.halo.ui
 
 import com.krejci.halo.ble.ClockSyncState
+import com.krejci.halo.ble.RingBle
 
 /** The ring actions whose result Halo reports back: a snackbar at the end, a status line while it runs. */
 enum class RingAction { SET_INTERVAL, RESET, CHECK, RECONNECT, CLOCK }
@@ -53,6 +54,7 @@ object RingFeedback {
     fun classify(action: RingAction, status: String, expectedMin: Int? = null, connected: Boolean = true): Outcome {
         val s = status.trim()
         if (s.isEmpty() || s == "Ready") return Outcome.Progress("")
+        if (s == RingBle.NO_RING) return Outcome.Failed(s)
         if (s.startsWith("Couldn't reach") || s == "Connect error") return Outcome.Failed(UNREACHABLE)
         if (s.endsWith("turn it on") || s == "Bluetooth is off") return Outcome.Failed("Bluetooth is off. Turn it on and try again.")
         if (action == RingAction.CLOCK) return when {
@@ -99,6 +101,7 @@ object RingFeedback {
     // ---- messages for changes that do not wait on the ring ----
 
     fun ringRenamed() = UiMessage("Ring renamed.")
+    fun ringRemoved() = UiMessage("Ring removed. Your data is kept.")
     fun ringSwitched() = UiMessage("Switched ring. Connecting…")
     fun cameraTestSent(accessibilityOn: Boolean) =
         if (accessibilityOn) UiMessage("Shutter tap sent. Check the camera.")
