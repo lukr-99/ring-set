@@ -29,8 +29,28 @@ object RingProtocol {
         (r[off].toLong() and 0xFF) or ((r[off + 1].toLong() and 0xFF) shl 8) or
             ((r[off + 2].toLong() and 0xFF) shl 16) or ((r[off + 3].toLong() and 0xFF) shl 24)
 
-    /** Read a binary-coded-decimal byte (e.g. 0x26 -> 26). */
-    fun bcd(b: Byte): Int = ("%02x".format(b.toInt() and 0xFF)).toInt()
+    /** Read a binary-coded-decimal byte (e.g. 0x26 -> 26), or null when a digit is above 9. */
+    fun bcd(b: Byte): Int? {
+        val tens = (b.toInt() and 0xF0) ushr 4
+        val ones = b.toInt() and 0x0F
+        return if (tens > 9 || ones > 9) null else tens * 10 + ones
+    }
+
+    /**
+     * Unix seconds for the quarter-hour slot of a steps record: BCD year(%100), month and day, then
+     * the slot of the day (0..95). Null when the ring sent a date or slot that cannot exist.
+     */
+    fun stepsSlotEpoch(year: Byte, month: Byte, day: Byte, slot: Byte): Long? {
+        val y = 2000 + (bcd(year) ?: return null)
+        val mo = bcd(month) ?: return null
+        val d = bcd(day) ?: return null
+        val q = slot.toInt() and 0xFF
+        if (y < 2020 || mo !in 1..12 || q > 95) return null
+        val lastDay = Calendar.getInstance().apply { clear(); set(y, mo - 1, 1) }
+            .getActualMaximum(Calendar.DAY_OF_MONTH)
+        if (d !in 1..lastDay) return null
+        return ymd(y, mo - 1, d, q / 4, (q % 4) * 15)
+    }
 
     /** Encode 0..99 as a binary-coded-decimal byte (e.g. 26 -> 0x26). Inverse of [bcd]. */
     fun bcdEncode(v: Int): Byte = (((v / 10) shl 4) or (v % 10)).toByte()

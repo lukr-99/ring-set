@@ -67,6 +67,12 @@ interface RingDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertRing(r: KnownRingEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertRingIfNew(r: KnownRingEntity)
+
+    @Query("DELETE FROM known_rings WHERE mac = :mac")
+    suspend fun deleteRing(mac: String)
+
     @Query("SELECT * FROM known_rings ORDER BY lastSeen DESC")
     fun rings(): Flow<List<KnownRingEntity>>
 

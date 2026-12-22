@@ -16,6 +16,15 @@ class RingProtocolTest {
         for (v in 0..99) assertEquals(v, RingProtocol.bcd(RingProtocol.bcdEncode(v)))
     }
 
+    @Test fun bcdReadsEveryByteWithoutThrowing() {
+        for (i in 0..255) {
+            val hi = i shr 4
+            val lo = i and 0x0F
+            val expected: Int? = if (hi <= 9 && lo <= 9) hi * 10 + lo else null
+            assertEquals("byte $i", expected, RingProtocol.bcd(i.toByte()))
+        }
+    }
+
     @Test fun littleEndianReaders() {
         val b = byteArrayOf(0x34, 0x12, 0x78, 0x56)
         assertEquals(0x1234, RingProtocol.u16(b, 0))

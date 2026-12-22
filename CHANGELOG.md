@@ -5,6 +5,8 @@ All notable changes to Halo. Rename `[Unreleased]` to `[X.Y.Z]` (matching `versi
 
 ## [Unreleased]
 
+## [2.3] - 2026-12-23
+
 ### Changed
 
 - New navigation with five tabs: Home, Stats, Sleep, Activity and Settings. Home shows a ring card
@@ -22,10 +24,17 @@ All notable changes to Halo. Rename `[Unreleased]` to `[X.Y.Z]` (matching `versi
   clock, rename and switch ring, camera test, Re-show notification, backup, restore, export and
   health alert changes. A failed action offers Retry. While an action runs, its page shows a
   status line.
+- A damaged packet from the ring no longer crashes the app during a sync. A steps record with an
+  unreadable or impossible date is skipped and the sync carries on.
+- After switching rings, the headers show the new ring at once. The old ring's battery level no
+  longer stays on screen, and a sync that was running is stopped.
+- A renamed ring keeps its name. Starting the app used to set the ring in use back to "R04".
 - A failed ring clock is shown in the error colour again, with what to try.
 
 ### Added
 
+- A saved ring can be removed in Settings, Ring. Halo asks first. Everything the ring measured
+  stays. Removing the ring in use disconnects it, and no ring is used until you pick one.
 - Repository baseline from CodePrint: contributing and security guides, `docs/pitfalls.md`,
   `.editorconfig`, `.gitattributes`, emulator and device scripts under `tools/`, and a Maestro
   launch smoke flow.

@@ -69,6 +69,7 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     val conn = ble.conn
+    val activeMac = ble.activeMac
     val status = ble.status
     val battery = ble.battery
     val interval = ble.interval
@@ -239,7 +240,7 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
     private var lastAppHrSavedEpoch = 0L
 
     /** Whoever needs the sensor: a workout, a manual measure, or continuous logging — but never mid-sync. */
-    private fun wantStream() = !syncing.value && (workoutActive.value || manualHr || passiveHrEnabled)
+    private fun wantStream() = ble.mac.isNotBlank() && !syncing.value && (workoutActive.value || manualHr || passiveHrEnabled)
 
     /** Start or stop the one shared live-HR stream to match [wantStream]. Idempotent. */
     private fun reconcileStream() {
@@ -314,6 +315,7 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
     var cameraGestureOn by mutableStateOf(false); private set
 
     fun setCameraGesture(on: Boolean) {
+        if (on && ble.mac.isBlank()) { notify(RingBle.NO_RING); return }
         cameraGestureOn = on
         if (on) ble.enterCameraMode() else ble.exitCameraMode()
     }
@@ -330,7 +332,8 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
         // When the ring reports a shake in camera mode, tap the foreground camera's shutter.
         ble.onCameraShutter = { CameraShutterService.instance?.triggerShutter() }
         viewModelScope.launch {
-            repo.rememberRing(ble.mac, "R04")
+            // Only when it is new: a saved name stays, and "no ring" adds nothing.
+            if (ble.mac.isNotBlank()) repo.rememberRingIfNew(ble.mac, "R04")
             // Keep on-phone exports aligned with DB migrations (for example the v4 source flag)
             // even before the next successful ring connection or manual measurement.
             repo.exportCsvs()
@@ -365,8 +368,6 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
         prefs.registerOnSharedPreferenceChangeListener(prefListener)
         if (passiveHrEnabled) updateLoggingService()
     }
-
-    fun activeMac(): String = ble.mac
 
     fun updateAuto(b: Boolean) { autoReconnect = b; prefs.edit().putBoolean("auto_reconnect", b).apply() }
 
@@ -420,14 +421,34 @@ class RingViewModel(app: Application) : AndroidViewModel(app) {
     fun workouts() = repo.workouts()
 
     fun setActiveRing(mac: String, name: String) {
+        if (mac == ble.mac) return
         prefs.edit().putString("active_mac", mac).apply()
-        ble.disconnect(); ble.mac = mac
+        ble.switchRing(mac)
+        // The switch ended the old ring's live stream; start it again on the new one.
+        streamOn = false
+        reconcileStream()
         viewModelScope.launch { repo.rememberRing(mac, name) }
         notify(RingFeedback.ringSwitched())
     }
 
     fun renameRing(mac: String, name: String) {
         viewModelScope.launch { repo.rememberRing(mac, name); notify(RingFeedback.ringRenamed()) }
+    }
+
+    /** Forget a saved ring. Everything it measured stays; removing the one in use leaves no ring in use. */
+    fun removeRing(mac: String) {
+        if (mac == ble.mac) {
+            // Blank, not absent: absent would bring back the build's RING_MAC on the next launch.
+            prefs.edit().putString("active_mac", "").apply()
+            ble.switchRing("")
+            cameraGestureOn = false
+            streamOn = false
+        }
+        viewModelScope.launch {
+            repo.forgetRing(mac)
+            repo.exportCsvs()
+            notify(RingFeedback.ringRemoved())
+        }
     }
 
     // ---- live HR (also used by resting-HR measurement, no workout) ----

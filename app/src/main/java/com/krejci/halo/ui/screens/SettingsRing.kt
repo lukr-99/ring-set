@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -56,6 +57,8 @@ fun RingSection(vm: RingViewModel, onScan: () -> Unit) {
     val scanning by vm.scanning.collectAsStateWithLifecycle()
     val busy = vm.actionProgress.collectAsStateWithLifecycle().value != null
     var renaming by remember { mutableStateOf<KnownRingEntity?>(null) }
+    var removing by remember { mutableStateOf<KnownRingEntity?>(null) }
+    val activeMac by vm.activeMac.collectAsStateWithLifecycle()
 
     RingConnection(vm)
     RingActionStatus(vm, setOf(RingAction.CHECK, RingAction.RECONNECT, RingAction.RESET))
@@ -63,7 +66,7 @@ fun RingSection(vm: RingViewModel, onScan: () -> Unit) {
     SubHeading("Your rings")
     Column(Modifier.selectableGroup()) {
         for (r in rings) {
-            val active = r.mac == vm.activeMac()
+            val active = r.mac == activeMac
             SettingRow(
                 r.name, r.mac,
                 Modifier.selectable(selected = active, role = Role.RadioButton) { vm.setActiveRing(r.mac, r.name) },
@@ -72,6 +75,9 @@ fun RingSection(vm: RingViewModel, onScan: () -> Unit) {
                 else Text("Use", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodySmall.fontSize)
                 IconButton(onClick = { renaming = r }) {
                     Icon(Icons.Rounded.Edit, "Rename ${r.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                }
+                IconButton(onClick = { removing = r }) {
+                    Icon(Icons.Rounded.Delete, "Remove ${r.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -93,23 +99,29 @@ fun RingSection(vm: RingViewModel, onScan: () -> Unit) {
     }
 
     SubHeading("Troubleshooting")
+    val canAct = !busy && activeMac.isNotBlank()
     SettingRow("Check ring", "Reads the interval the ring has now") {
-        OutlinedButton(onClick = { vm.readInterval() }, enabled = !busy, modifier = Modifier.testTag("check_ring")) { Text("Check") }
+        OutlinedButton(onClick = { vm.readInterval() }, enabled = canAct, modifier = Modifier.testTag("check_ring")) { Text("Check") }
     }
     SettingRow("Reconnect", "Drops the link, connects again and syncs") {
-        OutlinedButton(onClick = { vm.reconnect() }, enabled = !busy, modifier = Modifier.testTag("reconnect")) { Text("Reconnect") }
+        OutlinedButton(onClick = { vm.reconnect() }, enabled = canAct, modifier = Modifier.testTag("reconnect")) { Text("Reconnect") }
     }
     SettingRow(
         "Reset measurement",
         "Stuck at 0 min or OFF? Reconnects and sets your interval (${vm.lastInterval} min) again, then reads it back.",
         Modifier.padding(bottom = 8.dp),
     ) {
-        OutlinedButton(onClick = { vm.resetMeasurement() }, enabled = !busy, modifier = Modifier.testTag("reset_measurement")) { Text("Reset") }
+        OutlinedButton(onClick = { vm.resetMeasurement() }, enabled = canAct, modifier = Modifier.testTag("reset_measurement")) { Text("Reset") }
     }
 
     renaming?.let { r ->
         RenameDialog(r.name, onDismiss = { renaming = null }) { newName ->
             vm.renameRing(r.mac, newName); renaming = null
+        }
+    }
+    removing?.let { r ->
+        RemoveDialog(r.name, inUse = r.mac == activeMac, onDismiss = { removing = null }) {
+            vm.removeRing(r.mac); removing = null
         }
     }
 }
@@ -152,13 +164,35 @@ private fun RenameDialog(current: String, onDismiss: () -> Unit, onSave: (String
     )
 }
 
+/** Removing asks first, and says what stays. */
+@Composable
+private fun RemoveDialog(name: String, inUse: Boolean, onDismiss: () -> Unit, onRemove: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onRemove, modifier = Modifier.testTag("confirm_remove_ring")) {
+                Text("Remove", color = MaterialTheme.status.danger)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        title = { Text("Remove $name?") },
+        text = {
+            Text(
+                "Halo forgets this ring. Everything it measured stays on the phone." +
+                    if (inUse) " This is the ring in use, so Halo disconnects and uses no ring until you pick one." else "",
+            )
+        },
+    )
+}
+
 /** Connection state and battery of the active ring, at the top of the Ring page. */
 @Composable
 fun RingConnection(vm: RingViewModel) {
     val conn by vm.conn.collectAsStateWithLifecycle()
     val battery by vm.battery.collectAsStateWithLifecycle()
     val rings by vm.rings().collectAsStateWithLifecycle(emptyList())
-    val name = ringLabel(vm.activeMac(), rings.firstOrNull { it.mac == vm.activeMac() }?.name)
+    val activeMac by vm.activeMac.collectAsStateWithLifecycle()
+    val name = ringLabel(activeMac, rings.firstOrNull { it.mac == activeMac }?.name)
     val stateText = when (conn) { Conn.CONNECTED -> "Connected"; Conn.CONNECTING -> "Connecting…"; Conn.DISCONNECTED -> "Not connected" }
     val stateColor = when (conn) {
         Conn.CONNECTED -> MaterialTheme.status.success

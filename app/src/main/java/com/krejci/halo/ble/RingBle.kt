@@ -29,7 +29,7 @@ data class ClockSyncInfo(
  */
 class RingBle(
     transport: RingTransport,
-    @Volatile var mac: String,
+    mac: String,
     private val handler: RingScheduler = MainLooperScheduler(),
 ) {
 
@@ -38,6 +38,11 @@ class RingBle(
     /** The link in use. Swap it with [useTransport]. */
     @Volatile var transport: RingTransport = transport
         private set
+
+    private val _activeMac = MutableStateFlow(mac)
+    /** The address of the ring in use. The UI collects it, so every header follows a switch. */
+    val activeMac: StateFlow<String> = _activeMac
+    val mac: String get() = _activeMac.value
 
     val conn = MutableStateFlow(Conn.DISCONNECTED)
     val status = MutableStateFlow("Ready")
@@ -95,6 +100,8 @@ class RingBle(
     private var curDayIdx = 0
 
     companion object {
+        /** Shown when an action needs a ring and the address is blank (no ring in use). */
+        const val NO_RING = "No ring in use. Pick or add one in Settings, Ring."
         private const val CMD_BATTERY = 0x03
         private const val CMD_HR_LOG = 0x16
         private const val CMD_HR_READ = 0x15
@@ -135,11 +142,13 @@ class RingBle(
         private const val LIVE_TAG = "RingLive"
         private const val CLOCK_TAG = "RingClock"
         private const val HR_HISTORY_TAG = "RingHrHistory"
+        private const val STEPS_TAG = "RingSteps"
     }
 
     // ---------- public actions ----------
 
     fun setInterval(min: Int, reconnectAfter: Boolean) {
+        if (!hasRing()) return
         val m = min.coerceIn(1, 255)
         logIntervalMin = m
         status.value = "Setting $m min…"
@@ -163,14 +172,15 @@ class RingBle(
      * re-arms HR logging from scratch — then reads the interval back to confirm it stuck.
      */
     fun resetInterval(min: Int) {
+        if (!hasRing()) return
         val m = min.coerceIn(1, 255)
         logIntervalMin = m
         status.value = "Resetting measurement…"
         reconnect(m) { handler.postDelayed({ if (ready) doWrite(buildReadPacket()) }, 500) }
     }
 
-    fun readInterval() { status.value = "Reading…"; withRing { doWrite(buildReadPacket()) } }
-    fun readBattery() { withRing { doWrite(packet(byteArrayOf(CMD_BATTERY.toByte()))) } }
+    fun readInterval() { if (!hasRing()) return; status.value = "Reading…"; withRing { doWrite(buildReadPacket()) } }
+    fun readBattery() { if (!hasRing()) return; withRing { doWrite(packet(byteArrayOf(CMD_BATTERY.toByte()))) } }
 
     /**
      * Set the ring to the phone's current local wall-clock and wait for the ring's cmd 0x01
@@ -178,6 +188,7 @@ class RingBle(
      * available check that the new time was accepted.
      */
     fun checkAndSetTime() {
+        if (!hasRing()) return
         val off = transport.unavailableReason()
         if (off != null) {
             status.value = "$off — turn it on"
@@ -192,12 +203,13 @@ class RingBle(
     }
 
     fun reconnect(applyMin: Int?, thenReady: (() -> Unit)? = null) {
+        if (!hasRing()) return
         transport.unavailableReason()?.let { status.value = it; return }
         status.value = "Reconnecting…"
         onReadyOnce = thenReady
         closeGatt()
         handler.postDelayed({
-            if (transport.unavailableReason() != null) return@postDelayed
+            if (transport.unavailableReason() != null || mac.isBlank()) return@postDelayed
             pending = {
                 if (applyMin != null) { doWrite(buildSetPacket(applyMin)); handler.postDelayed({ status.value = "✓ Set to $applyMin min (reconnected)" }, 350) }
                 else doWrite(buildReadPacket())
@@ -207,7 +219,7 @@ class RingBle(
     }
 
     fun sync(onDone: (SyncResult) -> Unit) {
-        if (syncing) return
+        if (syncing || !hasRing(syncStatus)) return
         onSyncDone = onDone
         syncStatus.value = "Syncing…"
         withRing {
@@ -227,6 +239,7 @@ class RingBle(
      * NOTE: exact real-time opcodes vary a little across firmware — verify on-device.
      */
     fun startLiveHr() {
+        if (!hasRing(liveStatus)) return
         liveRequested = true
         liveStatus.value = "Connecting…"
         withRing {
@@ -272,6 +285,7 @@ class RingBle(
      * gesture that fires [onCameraShutter]. A periodic keep-alive matches QRing (every 2 s).
      */
     fun enterCameraMode() {
+        if (!hasRing()) return
         cameraOn = true
         cameraMode.value = true
         withRing {
@@ -302,6 +316,29 @@ class RingBle(
     }
 
     fun disconnect() = closeGatt()
+
+    /**
+     * Use another ring from now on. Drops the current link and everything read from the old ring; a
+     * running sync ends and hands over what it already received. The next action connects to [next].
+     */
+    fun switchRing(next: String) {
+        if (next == mac) return
+        pending = null; onReadyOnce = null; liveRequested = false
+        closeGatt()
+        if (syncing) finishSync("Sync stopped: ring changed") else syncStatus.value = ""
+        battery.value = null; interval.value = null; clockSync.value = ClockSyncInfo()
+        liveStatus.value = ""
+        status.value = "Ready"
+        if (next.isBlank()) { cameraOn = false; cameraMode.value = false }
+        _activeMac.value = next
+    }
+
+    /** False, and says so in [line], when there is no ring to talk to. */
+    private fun hasRing(line: MutableStateFlow<String> = status): Boolean {
+        if (mac.isNotBlank()) return true
+        line.value = NO_RING
+        return false
+    }
 
     /**
      * Switch to another link (debug builds use this for the fake ring and the PC bridge). Drops the
@@ -593,15 +630,16 @@ class RingBle(
         scheduleStall(); doWrite(packet(byteArrayOf(CMD_STEPS.toByte(), d.toByte(), 0x0f, 0x00, 0x5f, 0x01)))
     }
 
+    // Steps record: [0x43, year, month, day, slot, index, count, cal(2), steps(2), dist(2)].
     private fun handleStepsPacket(r: ByteArray) {
-        if (!syncing || stage != Stage.STEPS || r.size < 13) return
+        // Byte 6 is the last one needed to know whether this record ends the day.
+        if (!syncing || stage != Stage.STEPS || r.size < 7) return
         scheduleStall()
         when (r[1].toInt() and 0xFF) { 0xFF -> { requestNextStepsDay(); return }; 0xF0 -> return }
-        val year = 2000 + bcd(r[1])
-        val q = r[4].toInt() and 0xFF
-        val ts = ymd(year, bcd(r[2]) - 1, bcd(r[3]), q / 4, (q % 4) * 15)
-        val steps = u16(r, 9)
-        if (steps in 0..100_000 && year in 2020..2100) addSample(MetricType.STEPS, ts, steps)
+        // A record that cannot be read is dropped alone, so a bad last record still ends its day.
+        val ts = if (r.size >= 11) RingProtocol.stepsSlotEpoch(r[1], r[2], r[3], r[4]) else null
+        if (ts != null) addSample(MetricType.STEPS, ts, u16(r, 9))
+        else Log.w(STEPS_TAG, "Skipping unreadable steps record: ${hex(r)}")
         if ((r[5].toInt() and 0xFF) >= (r[6].toInt() and 0xFF) - 1) requestNextStepsDay()
     }
 
@@ -674,7 +712,7 @@ class RingBle(
     private fun startStress() { stage = Stage.STRESS; syncStatus.value = "Syncing stress…"; scheduleStall(); doWrite(packet(byteArrayOf(CMD_STRESS.toByte()))) }
 
     private fun handleStressPacket(r: ByteArray) {
-        if (!syncing || stage != Stage.STRESS) return
+        if (!syncing || stage != Stage.STRESS || r.size < 2) return
         scheduleStall()
         val nr = r[1].toInt() and 0xFF
         if (nr == 0xFF) { startHrv(); return }
@@ -690,7 +728,7 @@ class RingBle(
     private fun nextHrvDay() { curHrvDay++; if (curHrvDay <= 2) requestHrvDay() else finishSync() }
 
     private fun handleHrvPacket(r: ByteArray) {
-        if (!syncing || stage != Stage.HRV) return
+        if (!syncing || stage != Stage.HRV || r.size < 2) return
         scheduleStall()
         val nr = r[1].toInt() and 0xFF
         if (nr == 0xFF) { nextHrvDay(); return }
@@ -701,7 +739,7 @@ class RingBle(
         if (nr >= 4) nextHrvDay()
     }
 
-    private fun finishSync() {
+    private fun finishSync(stopped: String? = null) {
         cancelStall()
         if (!syncing) return
         syncing = false
@@ -715,7 +753,8 @@ class RingBle(
         val sleep = sleepCol.map { SleepSegment(it.key, it.value[0], it.value[1]) }
         val result = SyncResult(samples, sleep, counts, sleep.size)
         val summary = MetricType.entries.joinToString("·") { "${it.short} ${counts[it] ?: 0}" } + " · Sleep ${sleep.size}"
-        syncStatus.value = if (syncWriteFailures == 0) "Synced ✓  $summary"
+        syncStatus.value = if (stopped != null) "$stopped  $summary"
+        else if (syncWriteFailures == 0) "Synced ✓  $summary"
         else "Synced with errors: $syncWriteFailures request(s) not sent  $summary"
         // A sync can happen on a long-lived connection, so refresh the clock before resuming any
         // live stream that was paused for the data transfer.
@@ -730,9 +769,10 @@ class RingBle(
     private fun cancelStall() { syncTimeout?.let { handler.removeCallbacks(it) }; syncTimeout = null }
     private fun stageTimedOut() {
         when (stage) {
-            // A single day's HR read stalling shouldn't abandon the whole metric — try the next day.
+            // A single day's HR or steps read stalling shouldn't abandon the whole metric — try the next day.
             Stage.HR -> if (syncOffsets.isNotEmpty()) requestNextDay() else startSteps()
-            Stage.STEPS -> startSpo2(); Stage.SPO2 -> startSleep()
+            Stage.STEPS -> if (stepsOffsets.isNotEmpty()) requestNextStepsDay() else startSpo2()
+            Stage.SPO2 -> startSleep()
             Stage.SLEEP -> startStress(); Stage.STRESS -> startHrv(); Stage.HRV -> finishSync()
         }
     }
@@ -754,9 +794,7 @@ class RingBle(
     private fun packet(head: ByteArray) = RingProtocol.packet(head)
     private fun u16(r: ByteArray, off: Int) = RingProtocol.u16(r, off)
     private fun le32(r: ByteArray, off: Int) = RingProtocol.le32(r, off)
-    private fun bcd(b: Byte) = RingProtocol.bcd(b)
     private fun midnight(dayOffset: Int) = RingProtocol.midnight(dayOffset)
-    private fun ymd(y: Int, mo0: Int, d: Int, h: Int, mi: Int) = RingProtocol.ymd(y, mo0, d, h, mi)
 
     private fun closeGatt() {
         cancelConnectTimeout()
