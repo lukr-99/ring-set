@@ -22,6 +22,8 @@ All notable changes to Halo. Rename `[Unreleased]` to `[X.Y.Z]` (matching `versi
   clock, rename and switch ring, camera test, Re-show notification, backup, restore, export and
   health alert changes. A failed action offers Retry. While an action runs, its page shows a
   status line.
+- A damaged packet from the ring no longer crashes the app during a sync. A steps record with an
+  unreadable or impossible date is skipped and the sync carries on.
 - A failed ring clock is shown in the error colour again, with what to try.
 
 ### Added

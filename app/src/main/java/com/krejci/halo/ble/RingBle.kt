@@ -135,6 +135,7 @@ class RingBle(
         private const val LIVE_TAG = "RingLive"
         private const val CLOCK_TAG = "RingClock"
         private const val HR_HISTORY_TAG = "RingHrHistory"
+        private const val STEPS_TAG = "RingSteps"
     }
 
     // ---------- public actions ----------
@@ -593,15 +594,16 @@ class RingBle(
         scheduleStall(); doWrite(packet(byteArrayOf(CMD_STEPS.toByte(), d.toByte(), 0x0f, 0x00, 0x5f, 0x01)))
     }
 
+    // Steps record: [0x43, year, month, day, slot, index, count, cal(2), steps(2), dist(2)].
     private fun handleStepsPacket(r: ByteArray) {
-        if (!syncing || stage != Stage.STEPS || r.size < 13) return
+        // Byte 6 is the last one needed to know whether this record ends the day.
+        if (!syncing || stage != Stage.STEPS || r.size < 7) return
         scheduleStall()
         when (r[1].toInt() and 0xFF) { 0xFF -> { requestNextStepsDay(); return }; 0xF0 -> return }
-        val year = 2000 + bcd(r[1])
-        val q = r[4].toInt() and 0xFF
-        val ts = ymd(year, bcd(r[2]) - 1, bcd(r[3]), q / 4, (q % 4) * 15)
-        val steps = u16(r, 9)
-        if (steps in 0..100_000 && year in 2020..2100) addSample(MetricType.STEPS, ts, steps)
+        // A record that cannot be read is dropped alone, so a bad last record still ends its day.
+        val ts = if (r.size >= 11) RingProtocol.stepsSlotEpoch(r[1], r[2], r[3], r[4]) else null
+        if (ts != null) addSample(MetricType.STEPS, ts, u16(r, 9))
+        else Log.w(STEPS_TAG, "Skipping unreadable steps record: ${hex(r)}")
         if ((r[5].toInt() and 0xFF) >= (r[6].toInt() and 0xFF) - 1) requestNextStepsDay()
     }
 
@@ -674,7 +676,7 @@ class RingBle(
     private fun startStress() { stage = Stage.STRESS; syncStatus.value = "Syncing stress…"; scheduleStall(); doWrite(packet(byteArrayOf(CMD_STRESS.toByte()))) }
 
     private fun handleStressPacket(r: ByteArray) {
-        if (!syncing || stage != Stage.STRESS) return
+        if (!syncing || stage != Stage.STRESS || r.size < 2) return
         scheduleStall()
         val nr = r[1].toInt() and 0xFF
         if (nr == 0xFF) { startHrv(); return }
@@ -690,7 +692,7 @@ class RingBle(
     private fun nextHrvDay() { curHrvDay++; if (curHrvDay <= 2) requestHrvDay() else finishSync() }
 
     private fun handleHrvPacket(r: ByteArray) {
-        if (!syncing || stage != Stage.HRV) return
+        if (!syncing || stage != Stage.HRV || r.size < 2) return
         scheduleStall()
         val nr = r[1].toInt() and 0xFF
         if (nr == 0xFF) { nextHrvDay(); return }
@@ -730,9 +732,10 @@ class RingBle(
     private fun cancelStall() { syncTimeout?.let { handler.removeCallbacks(it) }; syncTimeout = null }
     private fun stageTimedOut() {
         when (stage) {
-            // A single day's HR read stalling shouldn't abandon the whole metric — try the next day.
+            // A single day's HR or steps read stalling shouldn't abandon the whole metric — try the next day.
             Stage.HR -> if (syncOffsets.isNotEmpty()) requestNextDay() else startSteps()
-            Stage.STEPS -> startSpo2(); Stage.SPO2 -> startSleep()
+            Stage.STEPS -> if (stepsOffsets.isNotEmpty()) requestNextStepsDay() else startSpo2()
+            Stage.SPO2 -> startSleep()
             Stage.SLEEP -> startStress(); Stage.STRESS -> startHrv(); Stage.HRV -> finishSync()
         }
     }
@@ -754,9 +757,7 @@ class RingBle(
     private fun packet(head: ByteArray) = RingProtocol.packet(head)
     private fun u16(r: ByteArray, off: Int) = RingProtocol.u16(r, off)
     private fun le32(r: ByteArray, off: Int) = RingProtocol.le32(r, off)
-    private fun bcd(b: Byte) = RingProtocol.bcd(b)
     private fun midnight(dayOffset: Int) = RingProtocol.midnight(dayOffset)
-    private fun ymd(y: Int, mo0: Int, d: Int, h: Int, mi: Int) = RingProtocol.ymd(y, mo0, d, h, mi)
 
     private fun closeGatt() {
         cancelConnectTimeout()
